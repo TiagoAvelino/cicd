@@ -9,8 +9,6 @@ metadata:
 secrets:
   - name: my-quay-secret
   - name: git-credentials
-imagePullSecrets:
-  - name: my-quay-secret
 ---
 # ─────────────────────────────────────────────────────────────────────────────
 # 2) Give cleanup-job Role on Tekton TaskRuns
