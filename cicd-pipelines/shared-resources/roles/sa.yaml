@@ -1,0 +1,106 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# 1) ServiceAccount + pull‑secrets
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline
+  namespace: cicd-pipelines
+secrets:
+  - name: my-quay-secret
+  - name: git-credentials
+imagePullSecrets:
+  - name: my-quay-secret
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# 2) Give cleanup-job Role on Tekton TaskRuns
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pipelines-as-code-cleanup-job
+  namespace: cicd-pipelines
+rules:
+  - apiGroups: ["tekton.dev"]
+    resources: ["taskruns"]
+    verbs: ["create", "get", "list", "watch", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipelines-as-code-cleanup-job
+  namespace: cicd-pipelines
+subjects:
+  - kind: ServiceAccount
+    name: pipeline
+    namespace: cicd-pipelines
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pipelines-as-code-cleanup-job
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# 3) ClusterRole to grant “use” on our custom SCC
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pipeline-buildah-root-scc
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    resourceNames: ["buildah-scc-root"]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pipeline-buildah-root-scc-binding
+subjects:
+  - kind: ServiceAccount
+    name: pipeline
+    namespace: cicd-pipelines
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pipeline-buildah-root-scc
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# 4) Custom SCC allowing root (UID 0)
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: buildah-scc-root
+# Allow running privileged containers (so that root = UID 0 is honored)
+allowPrivilegedContainer: true
+allowPrivilegeEscalation: true
+
+# We drop all capabilities by default, but allow SETFCAP if you need it
+requiredDropCapabilities:
+  - ALL
+allowedCapabilities:
+  - SETFCAP
+
+# Permit *any* UID (including 0)
+runAsUser:
+  type: RunAsAny
+
+# SELinux: keep default “MustRunAs”
+seLinuxContext:
+  type: MustRunAs
+
+# FSGroup / supplementalGroups: no restrictions
+fsGroup:
+  type: RunAsAny
+supplementalGroups:
+  type: RunAsAny
+
+# Volumes you want to support in your builds
+volumes:
+  - configMap
+  - downwardAPI
+  - emptyDir
+  - persistentVolumeClaim
+  - secret
+  - projected

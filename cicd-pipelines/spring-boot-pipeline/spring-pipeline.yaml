@@ -1,0 +1,135 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: spring-pipeline
+  namespace: cicd-pipelines
+spec:
+  params:
+    - description: Nome da aplicação
+      name: APP_NAME
+      type: string
+    - description: URL do repositório Git da aplicação (usado para clone)
+      name: GIT_REPO
+      type: string
+    - description: Branch ou tag para checkout da aplicação
+      name: GIT_REVISION
+      type: string
+      default: dev
+    - description: Nome da imagem para construir e empurrar
+      name: IMAGE_NAME
+      type: string
+    - description: URL do repositório Git dos manifests
+      name: GIT_REPO_PLATAFORM
+      type: string
+  tasks:
+    - name: fetch-repository
+      params:
+        - name: URL
+          value: $(params.GIT_REPO)
+        - name: REVISION
+          value: $(params.GIT_REVISION)
+        - name: subdirectory
+          value: ''
+        - name: deleteExisting
+          value: 'true'
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+      workspaces:
+        - name: output
+          workspace: workspace
+    - name: build-jar
+      runAfter:
+        - fetch-repository
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: maven
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: GOALS
+          value:
+            - -Dgroups=group.Participante
+            - -Ddebug.address=8000
+            - clean
+            - package
+        - name: MAVEN-MIRROR-URL
+          value: http://172.30.200.75/nexus/repository/public/
+      workspaces:
+        - name: source
+          workspace: workspace
+        - name: maven_settings
+          workspace: maven_settings
+    - name: convert-app-name
+      runAfter:
+        - build-jar
+      taskRef:
+        name: lowercase-app-name
+      params:
+        - name: APP_NAME
+          value: $(params.APP_NAME)
+    - name: buildah
+      runAfter:
+        - convert-app-name
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: IMAGE
+          value:  $(params.IMAGE_NAME)$(tasks.convert-app-name.results.lowerAppName)
+        - name: DOCKERFILE
+          value: ./Containerfile
+        - name: CONTEXT
+          value: /container
+      workspaces:
+        - name: source
+          workspace: workspace
+    - name: update-kustomize
+      runAfter:
+        - buildah
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: update-kustomize-repo
+          - name: namespace
+            value: cicd-pipelines
+      params:
+        - name: gitRepositoryUrl
+          value: $(params.GIT_REPO_PLATAFORM)
+        - name: gitRepositoryRevision
+          value: "main"
+        - name: gitPath
+          value: overlays/dev/deployment.yaml
+        - name: imageTag
+          value: $(tasks.buildah.results.IMAGE_DIGEST)
+        - name: imageName
+          value: $(tasks.buildah.results.IMAGE_URL)
+      workspaces:
+        - name: repository
+          workspace: empty
+  workspaces:
+    - description: Workspace para persistir dados entre as tarefas
+      name: workspace
+    - description: Workspace para configurações Maven, pode estar vazio
+      name: maven_settings
+    - description: Workspace para git merge pode estar vazio
+      name: empty

@@ -1,0 +1,3 @@
+cicd-pipelines/shared-resources/secrets/*
+cicd-pipelines/spring-boot-pipeline/spring-pipeline-run.yaml
+cicd-pipelines/node-pipeline/react-pipeline-run.yaml
