@@ -100,5 +100,5 @@ volumes:
   - downwardAPI
   - emptyDir
   - persistentVolumeClaim
-  - secret
   - projected
+  - secret
