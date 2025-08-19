@@ -55,7 +55,7 @@ spec:
           - name: name
             value: maven
           - name: namespace
-            value: openshift-pipelines
+            value: cicd-pipelines
       params:
         - name: GOALS
           value:
