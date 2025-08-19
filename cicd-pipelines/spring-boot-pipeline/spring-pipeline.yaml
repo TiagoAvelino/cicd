@@ -94,7 +94,7 @@ spec:
         - name: IMAGE
           value:  $(params.IMAGE_NAME)$(tasks.convert-app-name.results.lowerAppName)
         - name: DOCKERFILE
-          value: ./Containerfile
+          value: ./container/Containerfile.ocp
         - name: CONTEXT
           value: /container
       workspaces:
