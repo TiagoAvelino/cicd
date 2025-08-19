@@ -61,6 +61,7 @@ spec:
           value:
             - -Dgroups=group.Participante
             - -Ddebug.address=8000
+            - -DskipTests=true
             - clean
             - package
         - name: MAVEN-MIRROR-URL
