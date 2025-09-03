@@ -204,7 +204,7 @@ spec:
         - name: GIT_USER_EMAIL
           value: openshift@redhat.com
         - name: DELETE_EXISTING
-          value: false
+          value: 'false'
         - name: GIT_SCRIPT
           value: |
             git add .
