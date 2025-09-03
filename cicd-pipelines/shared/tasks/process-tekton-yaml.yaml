@@ -36,7 +36,7 @@ spec:
     - name: process-tekton-yaml
   steps:
     - name: process-tekton-yaml
-      image: image-registry.openshift-image-registry.svc:5000/cicd-pipelines/yq
+      image: image-registry.openshift-image-registry.svc:5000/enem-cicd/yq
       workingDir: $(workspaces.process-tekton-yaml.path)
       script: |
         #!/bin/bash
