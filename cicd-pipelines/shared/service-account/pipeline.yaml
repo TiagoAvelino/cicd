@@ -2,9 +2,6 @@ kind: ServiceAccount
 apiVersion: v1
 metadata:
   name: pipeline
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-    argocd.argoproj.io/compare-options: IgnoreExtraneous
 secrets:
   - name: git-credentials
 imagePullSecrets:
