@@ -13,7 +13,7 @@ spec:
     - name: app-gitops-repo
   steps:
     - name: execute-gitops-changes
-      image: image-registry.openshift-image-registry.svc:5000/enem-cicd/yq
+      image: image-registry.openshift-image-registry.svc:5000/openshift/yq
       workingDir: $(workspaces.app-gitops-repo.path)/overlays/$(params.environmentToDeploy)
       script: |
         #!/bin/bash

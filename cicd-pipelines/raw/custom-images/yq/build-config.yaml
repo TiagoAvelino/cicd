@@ -2,6 +2,7 @@ apiVersion: build.openshift.io/v1
 kind: BuildConfig
 metadata:
   name: yq-build
+  namespace: openshift
 spec:
   source:
     type: Dockerfile
