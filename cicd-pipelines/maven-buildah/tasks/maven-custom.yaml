@@ -20,7 +20,6 @@ spec:
   description: This Task can be used to run a Maven build.
   workspaces:
     - name: source
-      optional: false
       description: The workspace consisting of maven project.
     - name: server_secret
       optional: true
