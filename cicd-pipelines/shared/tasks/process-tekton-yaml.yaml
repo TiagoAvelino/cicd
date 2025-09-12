@@ -31,6 +31,12 @@ spec:
       type: array
     - name: fullyQualifiedImageName
       type: string
+    - name: maven_goals
+      type: array
+    - name: maven_envFrom_configMapRef_name
+      type: string
+    - name: maven_envFrom_secretRef_name
+      type: string
   workspaces:
     - name: app-source-repo
     - name: process-tekton-yaml
@@ -101,6 +107,27 @@ spec:
         []
         EOF
         fi
+
+        maven_goals=$(yq eval -o=json '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).maven.goals | select(.) | select(length > 0)' "$TEKTON_YAML_PATH")
+        if [ -n "$maven_goals" ]; then
+          echo -n "$maven_goals" > "$(results.maven_goals.path)"
+        else
+        cat <<EOF > "$(results.maven_goals.path)"
+        []
+        EOF
+        fi
+
+        maven_envFrom_configMapRef_name=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).maven.envFrom.perEnvironment.$(params.environmentToDeploy).configMapRef.name | select(.)' $TEKTON_YAML_PATH)
+        if [ -z "$maven_envFrom_configMapRef_name" ]; then
+          maven_envFrom_configMapRef_name=dummy-maven-env-var-configmap
+        fi
+        echo -n "$maven_envFrom_configMapRef_name" > "$(results.maven_envFrom_configMapRef_name.path)"
+
+        maven_envFrom_secretRef_name=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).maven.envFrom.perEnvironment.$(params.environmentToDeploy).secretRef.name | select(.)' $TEKTON_YAML_PATH)
+        if [ -z "$maven_envFrom_secretRef_name" ]; then
+          maven_envFrom_secretRef_name=dummy-maven-env-var-secret
+        fi
+        echo -n "$maven_envFrom_secretRef_name" > "$(results.maven_envFrom_secretRef_name.path)"
 
         gitopsChanges=$(yq eval -o=json ".apps[$APP_ARRAY_INDEX].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.imageUpdate |  map(\"yq -i '\" + .yamlPath + \" = \\\"$fullyQualifiedImageName\\\"' \\\"\" + .fileLocation + \"\\\"\") | select(.) | select(length > 0)" "$TEKTON_YAML_PATH")
         if [ -n "$gitopsChanges" ]; then
