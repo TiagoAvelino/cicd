@@ -37,6 +37,8 @@ spec:
       type: string
     - name: maven_envFrom_secretRef_name
       type: string
+    - name: maven_java_version
+      type: string
   workspaces:
     - name: app-source-repo
     - name: process-tekton-yaml
@@ -128,6 +130,12 @@ spec:
           maven_envFrom_secretRef_name=dummy-maven-env-var-secret
         fi
         echo -n "$maven_envFrom_secretRef_name" > "$(results.maven_envFrom_secretRef_name.path)"
+
+        maven_java_version=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).maven.javaVersion | select(.)' $TEKTON_YAML_PATH)
+        if [ -z "$maven_java_version" ]; then
+          maven_java_version=21
+        fi
+        echo -n "$maven_java_version" > "$(results.maven_java_version.path)"
 
         gitopsChanges=$(yq eval -o=json ".apps[$APP_ARRAY_INDEX].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.imageUpdate |  map(\"yq -i '\" + .yamlPath + \" = \\\"$fullyQualifiedImageName\\\"' \\\"\" + .fileLocation + \"\\\"\") | select(.) | select(length > 0)" "$TEKTON_YAML_PATH")
         if [ -n "$gitopsChanges" ]; then

@@ -143,7 +143,7 @@ spec:
         - name: MAVEN_MIRROR_URL
           value: http://172.30.200.75/nexus/repository/public/
         - name: MAVEN_JAVA_VERSION
-          value: "8"
+          value: "$(tasks.process-tekton-yaml.results.maven_java_version)"
         - name: MAVEN_ENV_VAR_CONFIGMAP
           value: "$(tasks.process-tekton-yaml.results.maven_envFrom_configMapRef_name)"
         - name: MAVEN_ENV_VAR_SECRET
