@@ -136,6 +136,6 @@ spec:
         - name: maven-settings-dir
           mountPath: /maven-generate
         # >>> PVC gets mounted at Maven"s default cache directory <<<
-        - name: maven-repo
+        - name: maven-repo-pvc
           mountPath: /tekton/home/.m2
           # optional: readOnly: false
