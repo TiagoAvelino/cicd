@@ -141,7 +141,7 @@ spec:
 
         maven_mirror_url=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).maven.mirrorUrl | select(.)' $TEKTON_YAML_PATH)
         if [ -z "$maven_mirror_url" ]; then
-          maven_mirror_url=http://nexus.app.inep.gov.br/nexus/repository/public/
+          maven_mirror_url=http://172.30.200.75/nexus/repository/public/
         fi
         echo -n "$maven_mirror_url" > "$(results.maven_mirror_url.path)"
 
