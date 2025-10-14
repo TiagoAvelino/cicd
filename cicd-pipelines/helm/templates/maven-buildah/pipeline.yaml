@@ -141,7 +141,7 @@ spec:
             - package
             - "$(tasks.process-tekton-yaml.results.maven_goals[*])"
         - name: MAVEN_MIRROR_URL
-          value: http://172.30.200.75/nexus/repository/public/
+          value: "$(tasks.process-tekton-yaml.results.maven_mirror_url)"
         - name: MAVEN_JAVA_VERSION
           value: "$(tasks.process-tekton-yaml.results.maven_java_version)"
         - name: MAVEN_ENV_VAR_CONFIGMAP
