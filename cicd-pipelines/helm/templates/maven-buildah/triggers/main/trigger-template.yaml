@@ -30,6 +30,11 @@ spec:
       spec:
         pipelineRef:
           name: maven-buildah
+        podTemplate:
+          volumes:
+            - name: maven-repo
+              persistentVolumeClaim:
+                claimName: maven-repo-pvc
         workspaces:
           - name: main-workspace
             volumeClaimTemplate:
@@ -52,10 +57,10 @@ spec:
             value: $(tt.params.environment_to_deploy)
 
           - name: REGISTRY_URL
-            value: "image-registry.openshift-image-registry.svc:5000"
+            value: 'image-registry.openshift-image-registry.svc:5000'
 
           - name: GIT_URL
-            value: "$(tt.params.git_protocol)$(tt.params.git_hostname)"
+            value: '$(tt.params.git_protocol)$(tt.params.git_hostname)'
 
           - name: APP_SOURCE_REPO_URL
             value: $(tt.params.app_source_repo_url)
