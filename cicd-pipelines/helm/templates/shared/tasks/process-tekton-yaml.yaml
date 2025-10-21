@@ -41,8 +41,6 @@ spec:
       type: string
     - name: maven_mirror_url
       type: string
-    - name: argocd_app_name
-      type: string
   workspaces:
     - name: app-source-repo
     - name: process-tekton-yaml
@@ -146,12 +144,6 @@ spec:
           maven_mirror_url=http://172.30.200.75/nexus/repository/public/
         fi
         echo -n "$maven_mirror_url" > "$(results.maven_mirror_url.path)"
-
-        argocd_app_name=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.argocdAppName | select(.)' $TEKTON_YAML_PATH)
-        if [ -z "$argocd_app_name" ]; then
-          argocd_app_name=none
-        fi
-        echo -n "$argocd_app_name" > "$(results.argocd_app_name.path)"
 
         gitopsChanges=$(yq eval -o=json ".apps[$APP_ARRAY_INDEX].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.imageUpdate |  map(\"yq -i '\" + .yamlPath + \" = \\\"$fullyQualifiedImageName\\\"' \\\"\" + .fileLocation + \"\\\"\") | select(.) | select(length > 0)" "$TEKTON_YAML_PATH")
         if [ -n "$gitopsChanges" ]; then

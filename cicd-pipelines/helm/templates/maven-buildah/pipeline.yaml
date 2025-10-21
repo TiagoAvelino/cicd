@@ -38,7 +38,7 @@ spec:
       default: mavenBuildah
     - name: COBUILD_APP_NAME
       type: string
-      default: ''
+      default: ""
   workspaces:
     - name: main-workspace
   tasks:
@@ -58,11 +58,11 @@ spec:
             value: openshift-pipelines
       params:
         - name: URL
-          value: '$(params.APP_SOURCE_REPO_URL)'
+          value: "$(params.APP_SOURCE_REPO_URL)"
         - name: REVISION
-          value: '$(params.APP_SOURCE_REPO_COMMIT_HASH_FULL)'
+          value: "$(params.APP_SOURCE_REPO_COMMIT_HASH_FULL)"
         - name: deleteExisting
-          value: 'true'
+          value: "true"
       workspaces:
         - name: output
           workspace: main-workspace
@@ -84,9 +84,9 @@ spec:
             value: openshift-pipelines
       params:
         - name: URL
-          value: '$(params.APP_GITOPS_REPO_URL)'
+          value: "$(params.APP_GITOPS_REPO_URL)"
         - name: deleteExisting
-          value: 'true'
+          value: "true"
       workspaces:
         - name: output
           workspace: main-workspace
@@ -102,19 +102,19 @@ spec:
         name: process-tekton-yaml
       params:
         - name: defaultAppName
-          value: '$(params.APP_NAME)'
+          value: "$(params.APP_NAME)"
         - name: defaultProjectName
-          value: '$(params.PROJECT_NAME)'
+          value: "$(params.PROJECT_NAME)"
         - name: environmentToDeploy
-          value: '$(params.ENVIRONMENT_TO_DEPLOY)'
+          value: "$(params.ENVIRONMENT_TO_DEPLOY)"
         - name: registryUrl
-          value: '$(params.REGISTRY_URL)'
+          value: "$(params.REGISTRY_URL)"
         - name: appSourceRepoCommitHash
-          value: '$(params.APP_SOURCE_REPO_COMMIT_HASH)'
+          value: "$(params.APP_SOURCE_REPO_COMMIT_HASH)"
         - name: pipelineNameCamelCase
-          value: '$(params.PIPELINE_NAME_CAMEL_CASE)'
+          value: "$(params.PIPELINE_NAME_CAMEL_CASE)"
         - name: cobuildAppName
-          value: '$(params.COBUILD_APP_NAME)'
+          value: "$(params.COBUILD_APP_NAME)"
       workspaces:
         - name: app-source-repo
           workspace: main-workspace
@@ -139,15 +139,15 @@ spec:
           value:
             - clean
             - package
-            - '$(tasks.process-tekton-yaml.results.maven_goals[*])'
+            - "$(tasks.process-tekton-yaml.results.maven_goals[*])"
         - name: MAVEN_MIRROR_URL
-          value: '$(tasks.process-tekton-yaml.results.maven_mirror_url)'
+          value: "$(tasks.process-tekton-yaml.results.maven_mirror_url)"
         - name: MAVEN_JAVA_VERSION
-          value: '$(tasks.process-tekton-yaml.results.maven_java_version)'
+          value: "$(tasks.process-tekton-yaml.results.maven_java_version)"
         - name: MAVEN_ENV_VAR_CONFIGMAP
-          value: '$(tasks.process-tekton-yaml.results.maven_envFrom_configMapRef_name)'
+          value: "$(tasks.process-tekton-yaml.results.maven_envFrom_configMapRef_name)"
         - name: MAVEN_ENV_VAR_SECRET
-          value: '$(tasks.process-tekton-yaml.results.maven_envFrom_secretRef_name)'
+          value: "$(tasks.process-tekton-yaml.results.maven_envFrom_secretRef_name)"
       workspaces:
         - name: source
           workspace: main-workspace
@@ -204,7 +204,7 @@ spec:
           value:
             - $(tasks.process-tekton-yaml.results.gitopsChanges[*])
         - name: environmentToDeploy
-          value: '$(params.ENVIRONMENT_TO_DEPLOY)'
+          value: "$(params.ENVIRONMENT_TO_DEPLOY)"
       workspaces:
         - name: app-source-repo
           workspace: main-workspace
@@ -251,22 +251,3 @@ spec:
           subPath: app-gitops-repo
       runAfter:
         - update-gitops
-    - name: argocd-sync
-      taskRef:
-        resolver: cluster
-        params:
-          - name: kind
-            value: task
-          - name: name
-            value: argocd-task-sync-and-wait
-          - name: namespace
-            value: openshift-pipelines
-      params:
-        - name: application-name
-          value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
-        - name: revision
-          value: 'HEAD'
-        - name: flags
-          value: '--grpc-web --insecure --skip-test-tls'
-      runAfter:
-        - push-gitops-repo
