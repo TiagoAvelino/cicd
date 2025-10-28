@@ -42,7 +42,7 @@ spec:
     - name: maven_mirror_url
       type: string
     - name: argocd_app_name
-      type: string
+      type: array
   workspaces:
     - name: app-source-repo
     - name: process-tekton-yaml
@@ -147,11 +147,22 @@ spec:
         fi
         echo -n "$maven_mirror_url" > "$(results.maven_mirror_url.path)"
 
-        argocd_app_name=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.argocdAppName | select(.)' $TEKTON_YAML_PATH)
-        if [ -z "$argocd_app_name" ]; then
-          argocd_app_name=none
+        _names_raw=$(
+          yq -r ".apps[$APP_ARRAY_INDEX].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.imageUpdate // [] | map(.argocdAppName) | .[]?" "$TEKTON_YAML_PATH" \
+          | awk '{
+              if (!seen[$0]++) {
+                print $0
+              }
+            }'
+        )
+
+        if [ -z "$_names_raw" ]; then
+          echo -n '["none"]' > "$(results.argocd_app_name.path)"
+        else
+          printf "%s\n" "$_names_raw" \
+          | yq -o=json -I=0 -p=lines '[.]' \
+          > "$(results.argocd_app_name.path)"
         fi
-        echo -n "$argocd_app_name" > "$(results.argocd_app_name.path)"
 
         gitopsChanges=$(yq eval -o=json ".apps[$APP_ARRAY_INDEX].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.imageUpdate |  map(\"yq -i '\" + .yamlPath + \" = \\\"$fullyQualifiedImageName\\\"' \\\"\" + .fileLocation + \"\\\"\") | select(.) | select(length > 0)" "$TEKTON_YAML_PATH")
         if [ -n "$gitopsChanges" ]; then

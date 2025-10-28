@@ -1,0 +1,65 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: argocd-task-sync-and-wait-multi
+  namespace: openshift-pipelines
+  labels:
+    app.kubernetes.io/version: '0.2'
+    operator.tekton.dev/provider-type: community
+  annotations:
+    tekton.dev/categories: Deployment
+    tekton.dev/displayName: argocd (multi)
+    tekton.dev/pipelines.minVersion: '0.12.1'
+    tekton.dev/platforms: linux/amd64
+    tekton.dev/tags: deploy
+spec:
+  description: |-
+    Sync multiple Argo CD applications and wait until they are Healthy.
+    You can provide a single revision (applied to all apps).
+  params:
+    - name: application-names
+      description: List of Argo CD application names to sync
+      type: array
+    - name: revision
+      description: The revision to sync to (applies to all apps)
+      type: string
+      default: HEAD
+    - name: flags
+      description: Extra flags for argocd CLI (e.g. --grpc-web, --server <host>, --insecure)
+      type: string
+      default: ''
+    - name: argocd-version
+      description: Argo CD CLI image tag
+      type: string
+      default: v2.2.2
+  stepTemplate:
+    envFrom:
+      - configMapRef:
+          name: argocd-env-configmap
+      - secretRef:
+          name: argocd-env-secret
+  steps:
+    - name: login-sync-wait
+      image: quay.io/argoproj/argocd:$(params.argocd-version)
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        # Login once (prefers token if available)
+        if [ -z "${ARGOCD_AUTH_TOKEN:-}" ]; then
+          yes | argocd login "${ARGOCD_SERVER}" --username="${ARGOCD_USERNAME}" --password="${ARGOCD_PASSWORD}" $(params.flags)
+        else
+          argocd login "${ARGOCD_SERVER}" --auth-token "${ARGOCD_AUTH_TOKEN}" $(params.flags)
+        fi
+
+        # Kick off sync for all apps first (lets Argo do them in parallel server-side)
+        for app in $(params.application-names[*]); do
+          echo ">>> Syncing ${app} to revision $(params.revision)"
+          argocd app sync "${app}" --revision "$(params.revision)" $(params.flags)
+        done
+
+        # Then wait for all to become Healthy
+        for app in $(params.application-names[*]); do
+          echo ">>> Waiting for ${app} to be Healthy"
+          argocd app wait "${app}" --health $(params.flags)
+        done
