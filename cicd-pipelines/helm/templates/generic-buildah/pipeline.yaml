@@ -226,16 +226,15 @@ spec:
           - name: kind
             value: task
           - name: name
-            value: argocd-task-sync-and-wait-multi
+            value: argocd-task-sync-and-wait
           - name: namespace
             value: openshift-pipelines
       params:
-        - name: application-names
-          value:
-            - $(tasks.process-tekton-yaml.results.argocd_app_name[*])
+        - name: application-name
+          value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
-          value: HEAD
+          value: 'HEAD'
         - name: flags
-          value: --grpc-web --insecure --skip-test-tls
+          value: '--grpc-web --insecure --skip-test-tls'
       runAfter:
         - push-gitops-repo
