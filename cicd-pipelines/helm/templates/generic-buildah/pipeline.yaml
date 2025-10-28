@@ -219,22 +219,22 @@ spec:
           subPath: app-gitops-repo
       runAfter:
         - update-gitops
-    - name: argocd-sync
-      taskRef:
-        resolver: cluster
-        params:
-          - name: kind
-            value: task
-          - name: name
-            value: argocd-task-sync-and-wait
-          - name: namespace
-            value: openshift-pipelines
-      params:
-        - name: application-name
-          value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
-        - name: revision
-          value: 'HEAD'
-        - name: flags
-          value: '--grpc-web --insecure --skip-test-tls'
-      runAfter:
-        - push-gitops-repo
+    # - name: argocd-sync
+    #   taskRef:
+    #     resolver: cluster
+    #     params:
+    #       - name: kind
+    #         value: task
+    #       - name: name
+    #         value: argocd-task-sync-and-wait
+    #       - name: namespace
+    #         value: openshift-pipelines
+    #   params:
+    #     - name: application-name
+    #       value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
+    #     - name: revision
+    #       value: 'HEAD'
+    #     - name: flags
+    #       value: '--grpc-web --insecure --skip-test-tls'
+    #   runAfter:
+    #     - push-gitops-repo
