@@ -147,7 +147,8 @@ spec:
         fi
         echo -n "$maven_mirror_url" > "$(results.maven_mirror_url.path)"
 
-        argocd_app_name=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).gitopsChanges.argocdAppName | select(.)' $TEKTON_YAML_PATH)
+        env=${val#*/}; env=${env%%/*}
+        argocd_app_name="${env}-${global_appName}"
         if [ -z "$argocd_app_name" ]; then
           argocd_app_name=none
         fi
