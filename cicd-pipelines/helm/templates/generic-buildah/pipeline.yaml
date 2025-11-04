@@ -234,7 +234,5 @@ spec:
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
           value: 'HEAD'
-        - name: flags
-          value: '--grpc-web --insecure --skip-test-tls'
       runAfter:
         - push-gitops-repo
