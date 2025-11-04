@@ -147,7 +147,7 @@ spec:
         fi
         echo -n "$maven_mirror_url" > "$(results.maven_mirror_url.path)"
 
-        env=${val#*/}; env=${env%%/*}
+        env=${fullyQualifiedImageName#*/}; env=${env%%/*}
         argocd_app_name="${env}-${global_appName}"
         if [ -z "$argocd_app_name" ]; then
           argocd_app_name=none
