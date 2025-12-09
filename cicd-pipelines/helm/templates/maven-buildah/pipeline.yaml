@@ -39,12 +39,6 @@ spec:
     - name: COBUILD_APP_NAME
       type: string
       default: ''
-    - name: SERVICENOW_URL
-      type: string
-    - name: SERVICENOW_TOOL_ID
-      type: string
-    - name: SERVICENOW_TOKEN
-      type: string
   workspaces:
     - name: main-workspace
   tasks:
@@ -280,12 +274,6 @@ spec:
       taskRef:
         name: send-webhook-to-servicenow
       params:
-        - name: SERVICENOW_URL
-          value: '$(params.SERVICENOW_URL)'
-        - name: SERVICENOW_TOOL_ID
-          value: '$(params.SERVICENOW_TOOL_ID)'
-        - name: SERVICENOW_TOKEN
-          value: $(params.SERVICENOW_TOKEN) # Idealmente vindo de um Secret
         - name: PIPELINE_RUN_NAME
           value: $(context.pipelineRun.name)
         - name: PIPELINE_STATUS
