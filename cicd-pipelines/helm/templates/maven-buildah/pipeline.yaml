@@ -41,7 +41,7 @@ spec:
       default: ''
     - name: SERVICENOW_URL
       type: string
-    - name: SERVICENOW_TOO_ID
+    - name: SERVICENOW_TOOL_ID
       type: string
     - name: SERVICENOW_TOKEN
       type: string
@@ -285,7 +285,7 @@ spec:
         - name: SERVICENOW_TOOL_ID
           value: '$(params.SERVICENOW_TOOL_ID)'
         - name: SERVICENOW_TOKEN
-          value: $(params.SERVICENOW_TOO_ID) # Idealmente vindo de um Secret
+          value: $(params.SERVICENOW_TOKEN) # Idealmente vindo de um Secret
         - name: PIPELINE_RUN_NAME
           value: $(context.pipelineRun.name)
         - name: PIPELINE_STATUS
