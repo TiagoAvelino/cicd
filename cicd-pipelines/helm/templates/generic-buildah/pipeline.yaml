@@ -211,6 +211,7 @@ spec:
             git status
             git reset --soft origin/main
             git commit -am "[OpenShift Pipelines] Update $(params.ENVIRONMENT_TO_DEPLOY) environment to $(params.APP_SOURCE_REPO_COMMIT_HASH)"
+            rm -fr ".git/rebase-merge"
             git pull --rebase origin main
             git push origin HEAD:main
       workspaces:
