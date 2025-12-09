@@ -88,21 +88,3 @@ spec:
 
           - name: APP_GITOPS_REPO_URL
             value: '$(tt.params.git_protocol)$(tt.params.git_hostname)/gitops/$(tt.params.app_source_repo_path)'
-
-          - name: SERVICENOW_URL
-            valueFrom:
-              secretKeyRef:
-                name: service-now-secret
-                key: instance-url
-
-          - name: SERVICENOW_TOOL_ID
-            valueFrom:
-              secretKeyRef:
-                name: service-now-secret
-                key: tool-id
-
-          - name: SERVICENOW_TOKEN
-            valueFrom:
-              secretKeyRef:
-                name: service-now-secret
-                key: token
