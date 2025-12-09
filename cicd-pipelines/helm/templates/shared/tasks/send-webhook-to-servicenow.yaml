@@ -90,7 +90,23 @@ spec:
       type: string
       description: 'Metadados adicionais em formato JSON'
       default: '{}'
-
+  stepTemplate:
+    env:
+      - name: SERVICENOW_URL
+        valueFrom:
+          secretKeyRef:
+            name: service-now-secret
+            key: instance-url
+      - name: SERVICENOW_TOOL_ID
+        valueFrom:
+          secretKeyRef:
+            name: service-now-secret
+            key: tool-id
+      - name: SERVICENOW_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: service-now-secret
+            key: token
   steps:
     - name: send-notification
       image: registry.access.redhat.com/ubi8/ubi-minimal:8.9
