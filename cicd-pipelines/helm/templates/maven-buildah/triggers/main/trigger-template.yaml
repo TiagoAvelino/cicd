@@ -92,17 +92,17 @@ spec:
           - name: servicenow-url
             valueFrom:
               secretKeyRef:
-                name: servicenow-credentials
+                name: service-now-secret
                 key: instance-url
 
           - name: servicenow-tool-id
             valueFrom:
               secretKeyRef:
-                name: servicenow-credentials
+                name: service-now-secret
                 key: tool-id
 
           - name: servicenow-token
             valueFrom:
               secretKeyRef:
-                name: servicenow-credentials
+                name: service-now-secret
                 key: token
