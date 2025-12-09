@@ -1,0 +1,247 @@
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: send-webhook-to-servicenow
+  namespace: tekton-pipelines
+  labels:
+    app.kubernetes.io/version: '1.0'
+  annotations:
+    tekton.dev/displayName: 'Send Webhook to ServiceNow'
+    tekton.dev/tags: servicenow, webhook, devops, notification
+    tekton.dev/platforms: 'linux/amd64,linux/arm64'
+spec:
+  description: >-
+    Esta Task envia uma notificação webhook para o ServiceNow DevOps Change Velocity
+    ao final da execução de um Pipeline. Ela coleta automaticamente informações do
+    contexto do PipelineRun e envia para o endpoint configurado.
+
+  params:
+    # Parâmetros de Conexão ServiceNow
+    - name: servicenow-url
+      type: string
+      description: 'URL base da instância ServiceNow (ex: https://inepdesen.service-now.com)'
+      default: 'https://inepdesen.service-now.com/'
+
+    - name: servicenow-tool-id
+      type: string
+      description: 'Tool ID da integração Tekton no ServiceNow (Sys ID da Tool Integration)'
+      default: '4c120c773bddb21019a26337f4e45aeb'
+
+    - name: servicenow-token
+      type: string
+      description: 'Token de autenticação DevOps gerado no ServiceNow'
+      default: ''
+
+    # Parâmetros do Pipeline/PipelineRun
+    - name: pipeline-run-name
+      type: string
+      description: 'Nome do PipelineRun atual'
+      default: '$(context.pipelineRun.name)'
+
+    - name: pipeline-name
+      type: string
+      description: 'Nome do Pipeline'
+      default: '$(context.pipeline.name)'
+
+    - name: pipeline-status
+      type: string
+      description: 'Status final do Pipeline (Succeeded, Failed, Cancelled)'
+      default: 'Unknown'
+
+    - name: namespace
+      type: string
+      description: 'Namespace do Kubernetes/OpenShift onde o pipeline está executando'
+      default: '$(context.pipelineRun.namespace)'
+
+    # Parâmetros de Código Fonte (opcionais)
+    - name: repository-url
+      type: string
+      description: 'URL do repositório Git'
+      default: ''
+
+    - name: branch
+      type: string
+      description: 'Branch do Git'
+      default: ''
+
+    - name: commit-id
+      type: string
+      description: 'SHA do commit'
+      default: ''
+
+    # Parâmetros de Timestamp
+    - name: start-time
+      type: string
+      description: 'Timestamp de início do pipeline (formato ISO 8601)'
+      default: ''
+
+    - name: end-time
+      type: string
+      description: 'Timestamp de fim do pipeline (formato ISO 8601)'
+      default: ''
+
+    # Parâmetros Adicionais
+    - name: task-execution-url
+      type: string
+      description: 'URL para visualizar a execução no OpenShift Console'
+      default: ''
+
+    - name: additional-metadata
+      type: string
+      description: 'Metadados adicionais em formato JSON'
+      default: '{}'
+
+  steps:
+    - name: send-notification
+      image: registry.access.redhat.com/ubi8/ubi-minimal:8.9
+      env:
+        - name: SERVICENOW_URL
+          value: $(params.servicenow-url)
+        - name: TOOL_ID
+          value: $(params.servicenow-tool-id)
+        - name: SERVICENOW_TOKEN
+          value: $(params.servicenow-token)
+        - name: PIPELINE_RUN_NAME
+          value: $(params.pipeline-run-name)
+        - name: PIPELINE_NAME
+          value: $(params.pipeline-name)
+        - name: PIPELINE_STATUS
+          value: $(params.pipeline-status)
+        - name: NAMESPACE
+          value: $(params.namespace)
+        - name: REPOSITORY_URL
+          value: $(params.repository-url)
+        - name: BRANCH
+          value: $(params.branch)
+        - name: COMMIT_ID
+          value: $(params.commit-id)
+        - name: START_TIME
+          value: $(params.start-time)
+        - name: END_TIME
+          value: $(params.end-time)
+        - name: TASK_EXECUTION_URL
+          value: $(params.task-execution-url)
+        - name: ADDITIONAL_METADATA
+          value: $(params.additional-metadata)
+
+      script: |
+        #!/usr/bin/env bash
+        set -e
+
+        echo "=========================================="
+        echo "ServiceNow DevOps Webhook Notification"
+        echo "=========================================="
+        echo ""
+
+        # Instalar curl se não estiver disponível
+        if ! command -v curl &> /dev/null; then
+            echo "Instalando curl..."
+            microdnf install -y curl
+        fi
+
+        # Validar parâmetros obrigatórios
+        if [ -z "$SERVICENOW_URL" ]; then
+            echo "ERRO: servicenow-url não foi fornecido"
+            exit 1
+        fi
+
+        if [ -z "$TOOL_ID" ]; then
+            echo "ERRO: servicenow-tool-id não foi fornecido"
+            exit 1
+        fi
+
+        if [ -z "$SERVICENOW_TOKEN" ]; then
+            echo "ERRO: servicenow-token não foi fornecido"
+            exit 1
+        fi
+
+        # Gerar timestamp atual se não fornecido
+        if [ -z "$END_TIME" ]; then
+            END_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+        fi
+
+        if [ -z "$START_TIME" ]; then
+            # Estima 10 minutos antes se não fornecido
+            START_TIME=$(date -u -d "10 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u +"%Y-%m-%dT%H:%M:%SZ")
+        fi
+
+        # Construir o endpoint completo
+        ENDPOINT="${SERVICENOW_URL}/api/sn_devops/v2/devops/tool/orchestration?toolId=${TOOL_ID}"
+
+        # Construir o payload JSON
+        # Nota: Usando os campos validados para ServiceNow Zurich
+        PAYLOAD=$(cat <<EOF
+        {
+          "toolName": "tekton",
+          "orchestrationTaskId": "${PIPELINE_RUN_NAME}",
+          "orchestrationTaskName": "${PIPELINE_RUN_NAME}",
+          "pipelineName": "${PIPELINE_NAME}",
+          "status": "${PIPELINE_STATUS}",
+          "startTime": "${START_TIME}",
+          "endTime": "${END_TIME}",
+          "namespace": "${NAMESPACE}",
+          "repositoryUrl": "${REPOSITORY_URL}",
+          "branch": "${BRANCH}",
+          "commitId": "${COMMIT_ID}",
+          "taskExecutionUrl": "${TASK_EXECUTION_URL}"
+        }
+        EOF
+        )
+
+        echo "Informações da Notificação:"
+        echo "  Pipeline Run: ${PIPELINE_RUN_NAME}"
+        echo "  Pipeline: ${PIPELINE_NAME}"
+        echo "  Status: ${PIPELINE_STATUS}"
+        echo "  Namespace: ${NAMESPACE}"
+        echo "  Start Time: ${START_TIME}"
+        echo "  End Time: ${END_TIME}"
+        echo ""
+        echo "Endpoint ServiceNow:"
+        echo "  ${ENDPOINT}"
+        echo ""
+
+        # Enviar webhook para ServiceNow
+        echo "Enviando notificação para ServiceNow..."
+
+        HTTP_RESPONSE=$(curl -w "\n%{http_code}" -s -X POST \
+          -H "Content-Type: application/json" \
+          -H "Authorization: sn_devops.DevOpsToken ${TOOL_ID}:${SERVICENOW_TOKEN}" \
+          -d "${PAYLOAD}" \
+          "${ENDPOINT}")
+
+        # Separar body e status code
+        HTTP_BODY=$(echo "$HTTP_RESPONSE" | head -n -1)
+        HTTP_STATUS=$(echo "$HTTP_RESPONSE" | tail -n 1)
+
+        echo ""
+        echo "Resposta do ServiceNow:"
+        echo "  Status HTTP: ${HTTP_STATUS}"
+        echo "  Body: ${HTTP_BODY}"
+        echo ""
+
+        # Validar resposta
+        if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "✓ Notificação enviada com sucesso!"
+            
+            # Verificar se a resposta indica sucesso no processamento
+            if echo "$HTTP_BODY" | grep -q '"status":"success"'; then
+                echo "✓ ServiceNow confirmou o processamento do evento"
+            elif echo "$HTTP_BODY" | grep -q '"status":"Processed"'; then
+                echo "✓ ServiceNow processou o evento com sucesso"
+            else
+                echo "⚠ Atenção: Resposta inesperada do ServiceNow"
+                echo "  Verifique os Inbound Events no ServiceNow"
+            fi
+            
+            exit 0
+        else
+            echo "✗ Falha ao enviar notificação"
+            echo "  Status HTTP: ${HTTP_STATUS}"
+            echo "  Resposta: ${HTTP_BODY}"
+            
+            # Não falhar o pipeline por erro de notificação
+            echo ""
+            echo "⚠ A notificação falhou, mas o pipeline continuará"
+            exit 0
+        fi

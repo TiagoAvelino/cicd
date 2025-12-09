@@ -39,6 +39,12 @@ spec:
     - name: COBUILD_APP_NAME
       type: string
       default: ''
+    - name: servicenow-url
+      type: string
+    - name: servicenow-tool-id
+      type: string
+    - name: servicenow-token
+      type: string
   workspaces:
     - name: main-workspace
   tasks:
@@ -269,3 +275,18 @@ spec:
           value: 'HEAD'
       runAfter:
         - push-gitops-repo
+  finally:
+    - name: notify-servicenow
+      taskRef:
+        name: send-webhook-to-servicenow
+      params:
+        - name: SERVICENOW_URL
+          value: '$(params.servicenow-url)'
+        - name: SERVICENOW_TOOL_ID
+          value: '$(params.servicenow-tool-id)'
+        - name: SERVICENOW_TOKEN
+          value: $(params.servicenow-token) # Idealmente vindo de um Secret
+        - name: PIPELINE_RUN_NAME
+          value: $(context.pipelineRun.name)
+        - name: PIPELINE_STATUS
+          value: $(tasks.status)
