@@ -3,7 +3,6 @@ apiVersion: tekton.dev/v1beta1
 kind: Task
 metadata:
   name: send-webhook-to-servicenow
-  namespace: tekton-pipelines
   labels:
     app.kubernetes.io/version: '1.0'
   annotations:
