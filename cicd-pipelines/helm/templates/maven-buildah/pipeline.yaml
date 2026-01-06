@@ -269,12 +269,26 @@ spec:
           value: 'HEAD'
       runAfter:
         - push-gitops-repo
-  finally:
-    - name: notify-servicenow
-      taskRef:
-        name: send-webhook-to-servicenow
-      params:
-        - name: PIPELINE_RUN_NAME
-          value: $(context.pipelineRun.name)
-        - name: PIPELINE_STATUS
-          value: $(tasks.status)
+finally:
+  - name: notify-servicenow
+    taskRef:
+      name: send-webhook-to-servicenow
+    params:
+      - name: pipeline-run-name
+        value: $(context.pipelineRun.name)
+      - name: pipeline-name
+        value: $(context.pipeline.name)
+      - name: pipeline-status
+        value: $(tasks.status)
+      - name: namespace
+        value: $(context.pipelineRun.namespace)
+      - name: branch
+        value: $(params.APP_SOURCE_REPO_BRANCH)
+      - name: commit-id
+        value: $(params.APP_SOURCE_REPO_COMMIT_HASH)
+      - name: start-time
+        value: $(params.APP_SOURCE_REPO_PUSH_TIMESTAMP)
+      - name: total-steps
+        value: '9'
+      - name: current-step
+        value: '9'

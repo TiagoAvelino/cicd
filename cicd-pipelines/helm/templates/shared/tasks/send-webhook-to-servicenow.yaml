@@ -4,9 +4,9 @@ kind: Task
 metadata:
   name: send-webhook-to-servicenow
   labels:
-    app.kubernetes.io/version: '1.0'
+    app.kubernetes.io/version: '1.2'
   annotations:
-    tekton.dev/displayName: 'Send Webhook to ServiceNow'
+    tekton.dev/displayName: 'Send Webhook to ServiceNow (Basic Auth)'
     tekton.dev/tags: servicenow, webhook, devops, notification
     tekton.dev/platforms: 'linux/amd64,linux/arm64'
 spec:
@@ -14,22 +14,23 @@ spec:
     Esta Task envia uma notificação webhook para o ServiceNow DevOps Change Velocity
     ao final da execução de um Pipeline. Ela coleta automaticamente informações do
     contexto do PipelineRun e envia para o endpoint configurado.
+    Autenticação: Basic Auth (user/password).
 
   params:
     # Parâmetros de Conexão ServiceNow
     - name: servicenow-url
       type: string
       description: 'URL base da instância ServiceNow (ex: https://inepdesen.service-now.com)'
-      default: 'https://inepdesen.service-now.com/'
+      default: ''
 
-    - name: servicenow-tool-id
+    - name: servicenow-user
       type: string
-      description: 'Tool ID da integração Tekton no ServiceNow (Sys ID da Tool Integration)'
-      default: '4c120c773bddb21019a26337f4e45aeb'
+      description: 'Usuário do ServiceNow para Basic Auth (opcional; se vazio, usa Secret)'
+      default: ''
 
-    - name: servicenow-token
+    - name: servicenow-password
       type: string
-      description: 'Token de autenticação DevOps gerado no ServiceNow'
+      description: 'Senha do ServiceNow para Basic Auth (opcional; se vazio, usa Secret)'
       default: ''
 
     # Parâmetros do Pipeline/PipelineRun
@@ -80,43 +81,48 @@ spec:
       description: 'Timestamp de fim do pipeline (formato ISO 8601)'
       default: ''
 
-    # Parâmetros Adicionais
-    - name: task-execution-url
+    # Campos exigidos pelo payload (progress)
+    - name: total-steps
       type: string
-      description: 'URL para visualizar a execução no OpenShift Console'
-      default: ''
+      description: 'Total de passos/etapas (obrigatório no payload). Recomenda-se passar via Pipeline.'
+      default: '1'
 
-    - name: additional-metadata
+    - name: current-step
       type: string
-      description: 'Metadados adicionais em formato JSON'
-      default: '{}'
+      description: 'Passo/etapa atual (obrigatório no payload). Para notificação final, normalmente 1.'
+      default: '1'
+
   stepTemplate:
     env:
-      - name: SERVICENOW_URL
+      # Values from Secret (fallback). Keys: instance-url, user, password
+      - name: SERVICENOW_URL_SECRET
         valueFrom:
           secretKeyRef:
             name: service-now-secret
             key: instance-url
-      - name: SERVICENOW_TOOL_ID
+      - name: SERVICENOW_USER_SECRET
         valueFrom:
           secretKeyRef:
             name: service-now-secret
-            key: tool-id
-      - name: SERVICENOW_TOKEN
+            key: user
+      - name: SERVICENOW_PASSWORD_SECRET
         valueFrom:
           secretKeyRef:
             name: service-now-secret
-            key: token
+            key: password
+
   steps:
     - name: send-notification
       image: registry.access.redhat.com/ubi8/ubi-minimal:8.9
       env:
+        # Optional overrides via params (if empty, script falls back to *_SECRET)
         - name: SERVICENOW_URL
           value: $(params.servicenow-url)
-        - name: TOOL_ID
-          value: $(params.servicenow-tool-id)
-        - name: SERVICENOW_TOKEN
-          value: $(params.servicenow-token)
+        - name: SERVICENOW_USER
+          value: $(params.servicenow-user)
+        - name: SERVICENOW_PASSWORD
+          value: $(params.servicenow-password)
+
         - name: PIPELINE_RUN_NAME
           value: $(params.pipeline-run-name)
         - name: PIPELINE_NAME
@@ -125,81 +131,93 @@ spec:
           value: $(params.pipeline-status)
         - name: NAMESPACE
           value: $(params.namespace)
+
         - name: REPOSITORY_URL
           value: $(params.repository-url)
         - name: BRANCH
           value: $(params.branch)
         - name: COMMIT_ID
           value: $(params.commit-id)
+
         - name: START_TIME
           value: $(params.start-time)
         - name: END_TIME
           value: $(params.end-time)
-        - name: TASK_EXECUTION_URL
-          value: $(params.task-execution-url)
-        - name: ADDITIONAL_METADATA
-          value: $(params.additional-metadata)
+
+        - name: TOTAL_STEPS
+          value: $(params.total-steps)
+        - name: CURRENT_STEP
+          value: $(params.current-step)
 
       script: |
         #!/usr/bin/env bash
-        set -e
+        set -euo pipefail
 
         echo "=========================================="
         echo "ServiceNow DevOps Webhook Notification"
+        echo "Auth: Basic (user/password)"
         echo "=========================================="
         echo ""
 
-        # Instalar curl se não estiver disponível
+        # Install curl if needed
         if ! command -v curl &> /dev/null; then
-            echo "Instalando curl..."
-            microdnf install -y curl
+          echo "Instalando curl..."
+          microdnf install -y curl
         fi
 
-        # Validar parâmetros obrigatórios
-        if [ -z "$SERVICENOW_URL" ]; then
-            echo "ERRO: servicenow-url não foi fornecido"
-            exit 1
+        # Apply fallbacks from Secret when params are empty
+        SERVICENOW_URL="${SERVICENOW_URL:-${SERVICENOW_URL_SECRET:-}}"
+        SERVICENOW_USER="${SERVICENOW_USER:-${SERVICENOW_USER_SECRET:-}}"
+        SERVICENOW_PASSWORD="${SERVICENOW_PASSWORD:-${SERVICENOW_PASSWORD_SECRET:-}}"
+
+        # Validate required values
+        if [ -z "${SERVICENOW_URL}" ]; then
+          echo "ERRO: servicenow-url não foi fornecido (nem via Secret service-now-secret:instance-url)"
+          exit 1
         fi
 
-        if [ -z "$TOOL_ID" ]; then
-            echo "ERRO: servicenow-tool-id não foi fornecido"
-            exit 1
+        if [ -z "${SERVICENOW_USER}" ]; then
+          echo "ERRO: servicenow-user não foi fornecido (nem via Secret service-now-secret:user)"
+          exit 1
         fi
 
-        if [ -z "$SERVICENOW_TOKEN" ]; then
-            echo "ERRO: servicenow-token não foi fornecido"
-            exit 1
+        if [ -z "${SERVICENOW_PASSWORD}" ]; then
+          echo "ERRO: servicenow-password não foi fornecido (nem via Secret service-now-secret:password)"
+          exit 1
         fi
 
-        # Gerar timestamp atual se não fornecido
-        if [ -z "$END_TIME" ]; then
-            END_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+        # Generate timestamps if missing
+        if [ -z "${END_TIME}" ]; then
+          END_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
         fi
 
-        if [ -z "$START_TIME" ]; then
-            # Estima 10 minutos antes se não fornecido
-            START_TIME=$(date -u -d "10 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u +"%Y-%m-%dT%H:%M:%SZ")
+        if [ -z "${START_TIME}" ]; then
+          START_TIME=$(date -u -d "10 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u +"%Y-%m-%dT%H:%M:%SZ")
         fi
 
-        # Construir o endpoint completo
-        ENDPOINT="${SERVICENOW_URL}/api/sn_devops/v2/devops/tool/orchestration?toolId=${TOOL_ID}"
+        # Normalize URL to avoid double slashes
+        SERVICENOW_URL="${SERVICENOW_URL%/}"
 
-        # Construir o payload JSON
-        # Nota: Usando os campos validados para ServiceNow Zurich
+        # Endpoint without toolId
+        ENDPOINT="${SERVICENOW_URL}/api/sn_devops/tekton_devops/pipeline_execution"
+
+        # Build payload with the EXACT required field list/names
         PAYLOAD=$(cat <<EOF
         {
+          "eventType": "pipeline_execution",
           "toolName": "tekton",
           "orchestrationTaskId": "${PIPELINE_RUN_NAME}",
-          "orchestrationTaskName": "${PIPELINE_RUN_NAME}",
+          "pipelineRunName": "${PIPELINE_RUN_NAME}",
           "pipelineName": "${PIPELINE_NAME}",
+          "totalSteps": ${TOTAL_STEPS},
+          "currentStep": ${CURRENT_STEP},
           "status": "${PIPELINE_STATUS}",
-          "startTime": "${START_TIME}",
-          "endTime": "${END_TIME}",
           "namespace": "${NAMESPACE}",
           "repositoryUrl": "${REPOSITORY_URL}",
           "branch": "${BRANCH}",
           "commitId": "${COMMIT_ID}",
-          "taskExecutionUrl": "${TASK_EXECUTION_URL}"
+          "startTime": "${START_TIME}",
+          "endTime": "${END_TIME}"
         }
         EOF
         )
@@ -209,6 +227,8 @@ spec:
         echo "  Pipeline: ${PIPELINE_NAME}"
         echo "  Status: ${PIPELINE_STATUS}"
         echo "  Namespace: ${NAMESPACE}"
+        echo "  Total Steps: ${TOTAL_STEPS}"
+        echo "  Current Step: ${CURRENT_STEP}"
         echo "  Start Time: ${START_TIME}"
         echo "  End Time: ${END_TIME}"
         echo ""
@@ -216,16 +236,14 @@ spec:
         echo "  ${ENDPOINT}"
         echo ""
 
-        # Enviar webhook para ServiceNow
         echo "Enviando notificação para ServiceNow..."
 
         HTTP_RESPONSE=$(curl -w "\n%{http_code}" -s -X POST \
           -H "Content-Type: application/json" \
-          -H "Authorization: sn_devops.DevOpsToken ${TOOL_ID}:${SERVICENOW_TOKEN}" \
+          --user "${SERVICENOW_USER}:${SERVICENOW_PASSWORD}" \
           -d "${PAYLOAD}" \
           "${ENDPOINT}")
 
-        # Separar body e status code
         HTTP_BODY=$(echo "$HTTP_RESPONSE" | head -n -1)
         HTTP_STATUS=$(echo "$HTTP_RESPONSE" | tail -n 1)
 
@@ -235,28 +253,15 @@ spec:
         echo "  Body: ${HTTP_BODY}"
         echo ""
 
-        # Validar resposta
         if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
-            echo "✓ Notificação enviada com sucesso!"
-            
-            # Verificar se a resposta indica sucesso no processamento
-            if echo "$HTTP_BODY" | grep -q '"status":"success"'; then
-                echo "✓ ServiceNow confirmou o processamento do evento"
-            elif echo "$HTTP_BODY" | grep -q '"status":"Processed"'; then
-                echo "✓ ServiceNow processou o evento com sucesso"
-            else
-                echo "⚠ Atenção: Resposta inesperada do ServiceNow"
-                echo "  Verifique os Inbound Events no ServiceNow"
-            fi
-            
-            exit 0
+          echo "✓ Notificação enviada com sucesso!"
+          exit 0
         else
-            echo "✗ Falha ao enviar notificação"
-            echo "  Status HTTP: ${HTTP_STATUS}"
-            echo "  Resposta: ${HTTP_BODY}"
-            
-            # Não falhar o pipeline por erro de notificação
-            echo ""
-            echo "⚠ A notificação falhou, mas o pipeline continuará"
-            exit 0
+          echo "✗ Falha ao enviar notificação"
+          echo "  Status HTTP: ${HTTP_STATUS}"
+          echo "  Resposta: ${HTTP_BODY}"
+          echo ""
+          echo "⚠ A notificação falhou, mas o pipeline continuará"
+          exit 0
         fi
+x'
