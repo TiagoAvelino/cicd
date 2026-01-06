@@ -195,6 +195,12 @@ spec:
           START_TIME=$(date -u -d "10 minutes ago" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u +"%Y-%m-%dT%H:%M:%SZ")
         fi
 
+        # Remove timezone offset from START_TIME (everything after + or -)
+        # Convert 2026-01-06T17:30:49+00:00 to 2026-01-06T17:30:49
+        if [ -n "${START_TIME}" ]; then
+          START_TIME=$(echo "${START_TIME}" | sed 's/[+-][0-9][0-9]:[0-9][0-9]$//' | sed 's/[Zz]$//')
+        fi
+
         # Normalize URL to avoid double slashes
         SERVICENOW_URL="${SERVICENOW_URL%/}"
 
