@@ -4,7 +4,7 @@ kind: Task
 metadata:
   name: send-webhook-to-servicenow
   labels:
-    app.kubernetes.io/version: '1.2'
+    app.kubernetes.io/version: '1.0'
   annotations:
     tekton.dev/displayName: 'Send Webhook to ServiceNow (Basic Auth)'
     tekton.dev/tags: servicenow, webhook, devops, notification
