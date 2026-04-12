@@ -207,13 +207,14 @@ spec:
           value: 'false'
         - name: GIT_SCRIPT
           value: |
+            git fetch origin main:refs/remotes/origin/main
+            git checkout -B main origin/main
             git add .
             git status
-            git reset --soft origin/main
-            git commit -am "[OpenShift Pipelines] Update $(params.ENVIRONMENT_TO_DEPLOY) environment to $(params.APP_SOURCE_REPO_COMMIT_HASH)"
+            git commit -m "[OpenShift Pipelines] Update $(params.ENVIRONMENT_TO_DEPLOY) environment to $(params.APP_SOURCE_REPO_COMMIT_HASH)" || echo "No changes to commit"
             rm -fr ".git/rebase-merge"
             git pull --rebase origin main
-            git push origin HEAD:main
+            git push origin main
       workspaces:
         - name: source
           workspace: main-workspace
