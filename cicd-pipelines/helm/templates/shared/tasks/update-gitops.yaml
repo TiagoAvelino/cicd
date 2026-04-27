@@ -20,14 +20,7 @@ spec:
 
         set -euox pipefail
 
-        ENV_TO_DEPLOY="$(params.environmentToDeploy)"
-        
         for cmd in "$@"; do
-          if [[ "$cmd" == *"prd/"* ]] && [[ "$ENV_TO_DEPLOY" != "prd" ]]; then
-            echo "Pulando atualização do fileLocation: prd/*: ambiente $ENV_TO_DEPLOY não é prd."
-            continue
-          fi
-
           bash -c "$cmd"
         done
       args:
