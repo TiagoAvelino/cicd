@@ -137,7 +137,7 @@ spec:
           - name: kind
             value: task
           - name: name
-            value: buildah-1-20-0
+            value: buildah
           - name: namespace
             value: openshift-pipelines
       params:
