@@ -221,7 +221,118 @@ spec:
           subPath: app-gitops-repo
       runAfter:
         - update-gitops
+
+    - name: get-gitops-commit-sha
+      when:
+      - input: "$(params.ENVIRONMENT_TO_DEPLOY)"
+        operator: in
+        values: ["dev"]
+      - input: "$(params.APP_SOURCE_REPO_PATH)"
+        operator: in
+        values: ["sistemas/enem19-participante-web"]
+      taskRef:
+        kind: Task
+        name: get-gitops-commit-sha
+      workspaces:
+        - name: gitops
+          workspace: main-workspace
+          subPath: app-gitops-repo
+      runAfter:
+        - push-gitops-repo
+
+    - name: notify-servicenow-dcv
+      when:
+        - input: "$(params.ENVIRONMENT_TO_DEPLOY)"
+          operator: in
+          values: ["dev"]
+        - input: "$(params.APP_SOURCE_REPO_PATH)"
+          operator: in
+          values: ["sistemas/enem19-participante-web"]
+      taskRef:
+        kind: Task
+        name: notify-servicenow-dcv
+      params:
+        - name: pipeline-run-uid
+          value: $(context.pipelineRun.uid)
+        - name: gitops-commit-sha
+          value: $(tasks.get-gitops-commit-sha.results.commit-sha)
+      runAfter:
+        - get-gitops-commit-sha
+
+    - name: tag-gitops-sn-change
+      when:
+        - input: "$(params.ENVIRONMENT_TO_DEPLOY)"
+          operator: in
+          values: ["dev"]
+        - input: "$(params.APP_SOURCE_REPO_PATH)"
+          operator: in
+          values: ["sistemas/enem19-participante-web"]
+      taskRef:
+        kind: Task
+        name: tag-gitops-sn-change
+      params:
+        - name: change-number
+          value: $(tasks.notify-servicenow-dcv.results.change-number)
+        - name: gitops-commit-sha
+          value: $(tasks.get-gitops-commit-sha.results.commit-sha)
+      workspaces:
+        - name: gitops
+          workspace: main-workspace
+          subPath: app-gitops-repo
+      runAfter:
+        - notify-servicenow-dcv
+
     - name: argocd-sync
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: argocd-task-sync-and-wait
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: application-name
+          value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
+        - name: revision
+          value: 'HEAD'
+      runAfter:
+        - push-gitops-repo
+
+    - name: argocd-sync-enem-non-dev
+      when:
+        - input: "$(params.APP_SOURCE_REPO_PATH)"
+          operator: in
+          values: ["sistemas/enem19-participante-web"]
+        - input: "$(params.ENVIRONMENT_TO_DEPLOY)"
+          operator: notin
+          values: ["dev"]
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: argocd-task-sync-and-wait
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: application-name
+          value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
+        - name: revision
+          value: 'HEAD'
+      runAfter:
+        - push-gitops-repo
+
+    - name: argocd-sync-dcv
+      when:
+        - input: "$(params.ENVIRONMENT_TO_DEPLOY)"
+          operator: in
+          values: ["dev"]
+        - input: "$(params.APP_SOURCE_REPO_PATH)"
+          operator: in
+          values: ["sistemas/enem19-participante-web"]
       taskRef:
         resolver: cluster
         params:
