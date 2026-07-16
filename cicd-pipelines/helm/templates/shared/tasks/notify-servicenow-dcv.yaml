@@ -1,0 +1,106 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: notify-servicenow-dcv
+  labels:
+    app.kubernetes.io/part-of: vaexpert-dcv-marco1
+spec:
+  description: >
+    Fase 1 DCV  - stepMapping + changeControl após promote GitOps (ENEM DEV piloto).
+    Secret: servicenow-devops-integration (namespace enem-cicd).
+  params:
+    - name: pipeline-run-uid
+      type: string
+    - name: gitops-commit-sha
+      type: string
+    - name: sn-base-url
+      type: string
+      default: "https://inepdesen.service-now.com"
+    - name: gitlab-tool-id
+      type: string
+      default: "b687f1d63b810b1019a26337f4e45aec"
+    - name: std-change-producer
+      type: string
+      default: "281ec9a4874e0f50b525cbf30cbb350a"
+    - name: assignment-group
+      type: string
+      default: "2ffbc0ebfb047650253bffd16eefdcc9"
+  results:
+    - name: change-number
+      type: string
+  steps:
+    - name: sn-step-mapping
+      image: curlimages/curl:8.5.0
+      env:
+        - name: SN_USER
+          valueFrom:
+            secretKeyRef:
+              name: servicenow-devops-integration
+              key: username
+        - name: SN_PASS
+          valueFrom:
+            secretKeyRef:
+              name: servicenow-devops-integration
+              key: password
+      script: |
+        #!/bin/sh
+        set -e
+        TASK_URL="http://git.inep.gov.br/gitops/sistemas/enem19-participante-web/-/pipelines/$(params.pipeline-run-uid)"
+        curl -sf -u "$SN_USER:$SN_PASS" \
+          -H "Content-Type: application/json" \
+          -X POST \
+          "$(params.sn-base-url)/api/sn_devops/devops/orchestration/stepMapping?toolId=$(params.gitlab-tool-id)&toolType=gitlab" \
+          -d "{
+            \"orchestrationTaskURL\": \"${TASK_URL}\",
+            \"orchestrationTaskName\": \"GitOps/Sistemas/enem19-participante-web#deploy\",
+            \"branchName\": \"main\",
+            \"isMultiBranch\": \"false\"
+          }"
+    - name: sn-change-control
+      image: curlimages/curl:8.5.0
+      env:
+        - name: SN_USER
+          valueFrom:
+            secretKeyRef:
+              name: servicenow-devops-integration
+              key: username
+        - name: SN_PASS
+          valueFrom:
+            secretKeyRef:
+              name: servicenow-devops-integration
+              key: password
+      script: |
+        #!/bin/sh
+        set -e
+        TASK_URL="http://git.inep.gov.br/gitops/sistemas/enem19-participante-web/-/pipelines/$(params.pipeline-run-uid)"
+        RESP=$(curl -sf -u "$SN_USER:$SN_PASS" \
+          -H "Content-Type: application/json" \
+          -X POST \
+          "$(params.sn-base-url)/api/sn_devops/devops/orchestration/changeControl?toolId=$(params.gitlab-tool-id)&toolType=gitlab" \
+          -d "{
+            \"callbackURL\": \"${TASK_URL}/callback\",
+            \"orchestrationTaskURL\": \"${TASK_URL}\",
+            \"orchestrationTaskName\": \"GitOps/Sistemas/enem19-participante-web#deploy\",
+            \"orchestrationTaskDetails\": {
+              \"message\": \"ENEM DEV deploy $(params.gitops-commit-sha)\",
+              \"triggerType\": \"user\"
+            },
+            \"changeRequestDetails\": {
+              \"setCloseCode\": false,
+              \"attributes\": {
+                \"type\": \"standard\",
+                \"standard_change_template\": \"$(params.std-change-producer)\",
+                \"assignment_group\": \"$(params.assignment-group)\",
+                \"short_description\": \"[VAE M1] Deploy ENEM DEV $(params.pipeline-run-uid)\"
+              }
+            }
+          }")
+        echo "$RESP"
+        CHG=$(echo "$RESP" | sed -n 's/.*"number"[[:space:]]*:[[:space:]]*"\(CHG[0-9]*\)".*/\1/p' | head -1)
+        if [ -z "$CHG" ]; then
+          echo "[WARN] change number not parsed from response" >&2
+          echo -n "UNKNOWN" > "$(results.change-number.path)"
+        else
+          echo -n "$CHG" > "$(results.change-number.path)"
+          echo "CR created: $CHG"
+        fi

@@ -1,0 +1,34 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: tag-gitops-sn-change
+  labels:
+    app.kubernetes.io/part-of: vaexpert-dcv-marco1
+spec:
+  description: >
+    Tag padded sn_devops_change-<CR>0 no commit GitOps (regra A1 parser ServiceNow).
+  params:
+    - name: change-number
+      type: string
+    - name: gitops-commit-sha
+      type: string
+  workspaces:
+    - name: gitops
+  steps:
+    - name: tag-and-push
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      workingDir: $(workspaces.gitops.path)
+      script: |
+        #!/bin/bash
+        set -e
+        CHG="$(params.change-number)"
+        SHA="$(params.gitops-commit-sha)"
+        if [ "$CHG" = "UNKNOWN" ] || [ -z "$CHG" ]; then
+          echo "[ERROR] change-number invalid: $CHG" >&2
+          exit 1
+        fi
+        TAG="sn_devops_change-${CHG}0"
+        git fetch origin main
+        git tag -f "$TAG" "$SHA"
+        git push origin "refs/tags/${TAG}"
+        echo "Tagged ${TAG} on ${SHA}"

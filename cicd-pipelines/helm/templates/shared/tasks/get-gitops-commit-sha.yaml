@@ -1,0 +1,21 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: get-gitops-commit-sha
+  labels:
+    app.kubernetes.io/part-of: vaexpert-dcv-marco1
+spec:
+  description: Retorna SHA do commit GitOps após push-gitops-repo (piloto DCV ENEM DEV)
+  results:
+    - name: commit-sha
+      type: string
+  workspaces:
+    - name: gitops
+  steps:
+    - name: rev-parse
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      workingDir: $(workspaces.gitops.path)
+      script: |
+        #!/bin/bash
+        set -e
+        git rev-parse HEAD | tr -d '\n' > "$(results.commit-sha.path)"
