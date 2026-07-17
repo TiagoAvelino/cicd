@@ -21,6 +21,7 @@ spec:
       script: |
         #!/bin/bash
         set -e
+        git config --global --add safe.directory "$(workspaces.gitops.path)"
         CHG="$(params.change-number)"
         SHA="$(params.gitops-commit-sha)"
         if [ "$CHG" = "UNKNOWN" ] || [ -z "$CHG" ]; then
