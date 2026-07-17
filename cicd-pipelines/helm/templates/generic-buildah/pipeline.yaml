@@ -283,6 +283,10 @@ spec:
         - notify-servicenow-dcv
 
     - name: argocd-sync
+      when:
+        - input: "$(params.APP_SOURCE_REPO_PATH)"
+          operator: notin
+          values: ["sistemas/enem19-participante-web"]
       taskRef:
         resolver: cluster
         params:
@@ -348,4 +352,4 @@ spec:
         - name: revision
           value: 'HEAD'
       runAfter:
-        - push-gitops-repo
+        - tag-gitops-sn-change
