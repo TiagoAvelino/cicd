@@ -18,4 +18,5 @@ spec:
       script: |
         #!/bin/bash
         set -e
+        git config --global --add safe.directory "$(workspaces.gitops.path)"
         git rev-parse HEAD | tr -d '\n' > "$(results.commit-sha.path)"
