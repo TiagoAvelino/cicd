@@ -16,7 +16,7 @@ spec:
     - name: gitops
   steps:
     - name: tag-and-push
-      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      image: image-registry.openshift-image-registry.svc:5000/openshift/tools:latest
       workingDir: $(workspaces.gitops.path)
       script: |
         #!/bin/bash
