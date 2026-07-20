@@ -96,11 +96,25 @@ spec:
             }
           }")
         echo "$RESP"
-        CHG=$(echo "$RESP" | sed -n 's/.*"number"[[:space:]]*:[[:space:]]*"\(CHG[0-9]*\)".*/\1/p' | head -1)
-        if [ -z "$CHG" ]; then
-          echo "[WARN] change number not parsed from response" >&2
-          echo -n "UNKNOWN" > "$(results.change-number.path)"
-        else
-          echo -n "$CHG" > "$(results.change-number.path)"
-          echo "CR created: $CHG"
-        fi
+        CHG=""
+        ATTEMPT=1
+        MAX=12
+        SLEEP=5
+        while [ "$ATTEMPT" -le "$MAX" ]; do
+          LOOKUP=$(curl -sf -G -u "$SN_USER:$SN_PASS" \
+            --data-urlencode "sysparm_query=short_descriptionLIKE$(params.pipeline-run-uid)" \
+            --data-urlencode "sysparm_fields=number,state" \
+            --data-urlencode "sysparm_limit=1" \
+            "$(params.sn-base-url)/api/now/table/change_request" || true)
+          echo "poll ${ATTEMPT}/${MAX}: ${LOOKUP}"
+          CHG=$(echo "$LOOKUP" | sed -n 's/.*"number"[[:space:]]*:[[:space:]]*"\(CHG[0-9]*\)".*/\1/p' | head -1)
+          if [ -n "$CHG" ]; then
+            echo -n "$CHG" > "$(results.change-number.path)"
+            echo "CR created: $CHG"
+            exit 0
+          fi
+          ATTEMPT=$((ATTEMPT + 1))
+          sleep "$SLEEP"
+        done
+        echo "[ERROR] change number not found after changeControl" >&2
+        exit 1
