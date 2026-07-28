@@ -83,6 +83,8 @@ spec:
         set -e
         TASK_URL="http://git.inep.gov.br/gitops/sistemas/enem19-participante-web/-/pipelines/$(params.pipeline-run-uid)"
         SHORT_DESC="[VAE M1] Deploy ENEM DEV $(params.pipeline-run-uid)"
+        # NÃO usar $$(date) dentro de RESP=$(curl ...): no ash o ")" do date fecha o RESP=$( cedo
+        # e gera "syntax error: unexpected ( (expecting fi)".
         RESP=$(curl -sf -u "$SN_USER:$SN_PASS" \
           -H "Content-Type: application/json" \
           -X POST \
@@ -101,9 +103,7 @@ spec:
                 \"type\": \"standard\",
                 \"standard_change_template\": \"$(params.std-change-producer)\",
                 \"assignment_group\": \"$(params.assignment-group)\",
-                \"short_description\": \"${SHORT_DESC}\",
-                \"start_date\": \"$$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
-                \"chg_model\": \"5c05c754433a02104a6e556d58b8f278\"
+                \"short_description\": \"${SHORT_DESC}\"
               }
             }
           }")
@@ -126,15 +126,21 @@ spec:
           if [ -n "$CHG" ] && [ -n "$SYS_ID" ]; then
             echo -n "$CHG" > "$(results.change-number.path)"
             echo "CR created: $CHG ($SYS_ID)"
-            # Standard + template STDCHG não aplica chg_model DevOps Simplified (campo fica vazio;
-            # Scheduled→Implement não dispara). Forçar Implement para o Argo poder fechar a CR.
-            NOW=$$(date -u +%Y-%m-%d\ %H:%M:%S)
-            PATCH=$$(curl -sf -u "$SN_USER:$SN_PASS" \
+            # Forçar Implement (path Standard+STDCHG não auto-avança Scheduled→Implement).
+            # Usar backticks (não $$(date) aninhado) — imagem curl = busybox ash.
+            NOW=`date -u +%Y-%m-%dT%H:%M:%SZ`
+            curl -sf -u "$SN_USER:$SN_PASS" \
               -H "Content-Type: application/json" \
               -X PATCH \
               "$(params.sn-base-url)/api/now/table/change_request/${SYS_ID}" \
-              -d "{\"state\":\"-1\",\"work_start\":\"${NOW}\"}" || true)
-            echo "implement patch: ${PATCH}"
+              -d "{\"state\":\"-1\",\"work_start\":\"${NOW}\"}"
+            VERIFY=$(curl -sf -G -u "$SN_USER:$SN_PASS" \
+              --data-urlencode "sysparm_query=sys_id=${SYS_ID}" \
+              --data-urlencode "sysparm_fields=number,state" \
+              --data-urlencode "sysparm_limit=1" \
+              "$(params.sn-base-url)/api/now/table/change_request" || true)
+            echo "implement verify: ${VERIFY}"
+            echo "$VERIFY" | grep -q '"state"[[:space:]]*:[[:space:]]*"-1"'
             exit 0
           fi
           ATTEMPT=$((ATTEMPT + 1))
