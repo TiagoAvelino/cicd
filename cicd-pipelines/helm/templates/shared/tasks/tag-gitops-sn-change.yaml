@@ -28,7 +28,7 @@ spec:
           echo "[ERROR] change-number invalid: $CHG" >&2
           exit 1
         fi
-        TAG="sn_devops_change-${CHG}0"
+        TAG="sn_devops_change-${CHG}"
         git fetch origin main
         git tag -f "$TAG" "$SHA"
         git push origin "refs/tags/${TAG}"
