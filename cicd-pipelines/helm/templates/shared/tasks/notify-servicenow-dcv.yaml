@@ -6,7 +6,9 @@ metadata:
     app.kubernetes.io/part-of: vaexpert-dcv-marco1
 spec:
   description: >
-    Fase 1 DCV  - stepMapping + changeControl após promote GitOps (ENEM DEV piloto).
+    Fase 1 DCV — stepMapping + changeControl após promote GitOps (ENEM DEV piloto).
+    POST changeControl não devolve o número da CR (OOTB); faz poll em change_request
+    pelo short_description contendo o pipeline-run-uid.
     Secret: servicenow-devops-integration (namespace enem-cicd).
   params:
     - name: pipeline-run-uid
@@ -25,6 +27,12 @@ spec:
     - name: assignment-group
       type: string
       default: "2ffbc0ebfb047650253bffd16eefdcc9"
+    - name: poll-attempts
+      type: string
+      default: "12"
+    - name: poll-sleep-seconds
+      type: string
+      default: "5"
   results:
     - name: change-number
       type: string
@@ -56,6 +64,7 @@ spec:
             \"branchName\": \"main\",
             \"isMultiBranch\": \"false\"
           }"
+
     - name: sn-change-control
       image: curlimages/curl:8.5.0
       env:
@@ -73,6 +82,7 @@ spec:
         #!/bin/sh
         set -e
         TASK_URL="http://git.inep.gov.br/gitops/sistemas/enem19-participante-web/-/pipelines/$(params.pipeline-run-uid)"
+        SHORT_DESC="[VAE M1] Deploy ENEM DEV $(params.pipeline-run-uid)"
         RESP=$(curl -sf -u "$SN_USER:$SN_PASS" \
           -H "Content-Type: application/json" \
           -X POST \
@@ -91,30 +101,47 @@ spec:
                 \"type\": \"standard\",
                 \"standard_change_template\": \"$(params.std-change-producer)\",
                 \"assignment_group\": \"$(params.assignment-group)\",
-                \"short_description\": \"[VAE M1] Deploy ENEM DEV $(params.pipeline-run-uid)\"
+                \"short_description\": \"${SHORT_DESC}\",
+                \"start_date\": \"$$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
+                \"chg_model\": \"5c05c754433a02104a6e556d58b8f278\"
               }
             }
           }")
         echo "$RESP"
+
+        # POST OOTB não retorna number — poll Table API pelo short_description
         CHG=""
         ATTEMPT=1
-        MAX=12
-        SLEEP=5
+        MAX="$(params.poll-attempts)"
+        SLEEP="$(params.poll-sleep-seconds)"
         while [ "$ATTEMPT" -le "$MAX" ]; do
           LOOKUP=$(curl -sf -G -u "$SN_USER:$SN_PASS" \
             --data-urlencode "sysparm_query=short_descriptionLIKE$(params.pipeline-run-uid)" \
-            --data-urlencode "sysparm_fields=number,state" \
+            --data-urlencode "sysparm_fields=number,sys_id,state" \
             --data-urlencode "sysparm_limit=1" \
             "$(params.sn-base-url)/api/now/table/change_request" || true)
           echo "poll ${ATTEMPT}/${MAX}: ${LOOKUP}"
           CHG=$(echo "$LOOKUP" | sed -n 's/.*"number"[[:space:]]*:[[:space:]]*"\(CHG[0-9]*\)".*/\1/p' | head -1)
-          if [ -n "$CHG" ]; then
+          SYS_ID=$(echo "$LOOKUP" | sed -n 's/.*"sys_id"[[:space:]]*:[[:space:]]*"\([a-f0-9]*\)".*/\1/p' | head -1)
+          if [ -n "$CHG" ] && [ -n "$SYS_ID" ]; then
             echo -n "$CHG" > "$(results.change-number.path)"
-            echo "CR created: $CHG"
+            echo "CR created: $CHG ($SYS_ID)"
+            # Standard + template STDCHG não aplica chg_model DevOps Simplified (campo fica vazio;
+            # Scheduled→Implement não dispara). Forçar Implement para o Argo poder fechar a CR.
+            NOW=$$(date -u +%Y-%m-%d\ %H:%M:%S)
+            PATCH=$$(curl -sf -u "$SN_USER:$SN_PASS" \
+              -H "Content-Type: application/json" \
+              -X PATCH \
+              "$(params.sn-base-url)/api/now/table/change_request/${SYS_ID}" \
+              -d "{\"state\":\"-1\",\"work_start\":\"${NOW}\"}" || true)
+            echo "implement patch: ${PATCH}"
             exit 0
           fi
           ATTEMPT=$((ATTEMPT + 1))
           sleep "$SLEEP"
         done
-        echo "[ERROR] change number not found after changeControl" >&2
+
+        echo "[ERROR] change number not found after changeControl (poll exhausted)" >&2
+        echo "$RESP" >&2
         exit 1
+ 
