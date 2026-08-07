@@ -56,6 +56,12 @@ spec:
       type: string
       default: '21'
       description: The Maven image Java version, eg., "21", "8"
+    - name: MAVEN_UBI_MAJOR
+      type: string
+      default: '8'
+      description: >-
+        The UBI major version used for the openjdk build image (registry.access.redhat.com/ubi<MAJOR>/openjdk-<MAVEN_JAVA_VERSION>).
+        Defaults to "8" for backward compatibility. Java versions not published for ubi8 (eg. 22+) need "9".
     - name: GOALS
       type: array
       default: ['package']
@@ -133,7 +139,7 @@ spec:
       env:
         - name: HOME
           value: /tekton/home
-      image: registry.access.redhat.com/ubi8/openjdk-$(params.MAVEN_JAVA_VERSION):latest
+      image: registry.access.redhat.com/ubi$(params.MAVEN_UBI_MAJOR)/openjdk-$(params.MAVEN_JAVA_VERSION):latest
       workingDir: $(workspaces.source.path)/$(params.SUBDIRECTORY)
       command: ['/usr/bin/mvn']
       args:

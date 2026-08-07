@@ -39,6 +39,8 @@ spec:
       type: string
     - name: maven_java_version
       type: string
+    - name: maven_ubi_major
+      type: string
     - name: maven_mirror_url
       type: string
     - name: argocd_app_name
@@ -140,6 +142,15 @@ spec:
           maven_java_version=21
         fi
         echo -n "$maven_java_version" > "$(results.maven_java_version.path)"
+
+        # registry.access.redhat.com/ubi8/openjdk-* only publishes Java 8/11/17/21.
+        # Newer Java versions (22+) are only published under ubi9/openjdk-*.
+        if [[ "$maven_java_version" =~ ^[0-9]+$ ]] && [ "$maven_java_version" -ge 22 ]; then
+          maven_ubi_major=9
+        else
+          maven_ubi_major=8
+        fi
+        echo -n "$maven_ubi_major" > "$(results.maven_ubi_major.path)"
 
         maven_mirror_url=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).maven.mirrorUrl | select(.)' $TEKTON_YAML_PATH)
         if [ -z "$maven_mirror_url" ]; then
