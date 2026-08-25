@@ -270,6 +270,8 @@ spec:
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
           value: 'HEAD'
+        - name: argocd-version
+          value: 'v3.4.4'
       runAfter:
         - push-gitops-repo
   finally:
