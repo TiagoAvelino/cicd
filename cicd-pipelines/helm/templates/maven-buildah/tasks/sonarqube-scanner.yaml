@@ -43,7 +43,7 @@ spec:
       - name: SONAR_TOKEN
         valueFrom:
           secretKeyRef:
-            name: sonarqube-secret
+            name: sonarqube-token
             key: token
   steps:
     - name: sonar-properties-create
