@@ -160,6 +160,28 @@ spec:
       runAfter:
         - process-tekton-yaml
 
+    - name: sonarqube-scan
+      when:
+        - input: '$(params.ENVIRONMENT_TO_DEPLOY)'
+          operator: in
+          values: ['dev']
+      taskRef:
+        kind: Task
+        name: sonarqube-scanner
+      params:
+        - name: SONAR_HOST_URL
+          value: 'https://sonarqube.apps.ocpbm-1.inep.gov.br'
+        - name: SONAR_PROJECT_KEY
+          value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
+        - name: PROJECT_VERSION
+          value: '$(params.APP_SOURCE_REPO_COMMIT_HASH)'
+      workspaces:
+        - name: source
+          workspace: main-workspace
+          subPath: app-source-repo
+      runAfter:
+        - maven-package
+
     - name: build-image
       # when:
       #   - input: "false"
@@ -294,6 +316,6 @@ spec:
         - name: start-time
           value: $(params.APP_SOURCE_REPO_PUSH_TIMESTAMP)
         - name: total-steps
-          value: '9'
+          value: '10'
         - name: current-step
-          value: '9'
+          value: '10'

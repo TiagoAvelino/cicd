@@ -1,0 +1,98 @@
+---
+# Adaptado de https://github.com/tektoncd/catalog/tree/main/task/sonarqube-scanner
+# (autenticação por token em vez de login/senha)
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: sonarqube-scanner
+  labels:
+    app.kubernetes.io/version: '1.0'
+  annotations:
+    tekton.dev/displayName: 'SonarQube Scanner'
+    tekton.dev/categories: Security
+    tekton.dev/tags: security, sonarqube, static-analysis
+    tekton.dev/platforms: 'linux/amd64'
+spec:
+  description: >-
+    Executa análise estática de código com o SonarQube Scanner CLI e envia o
+    resultado para um servidor SonarQube.
+  workspaces:
+    - name: source
+      description: Workspace com o código-fonte a ser analisado.
+  params:
+    - name: SONAR_HOST_URL
+      type: string
+      description: URL do servidor SonarQube.
+    - name: SONAR_PROJECT_KEY
+      type: string
+      description: Chave única do projeto no SonarQube.
+    - name: PROJECT_VERSION
+      type: string
+      default: '1.0'
+      description: Versão do projeto analisado.
+    - name: SOURCE_TO_SCAN
+      type: string
+      default: '.'
+      description: Caminhos (separados por vírgula) para os diretórios com o código-fonte.
+    - name: SONAR_SCANNER_IMAGE
+      type: string
+      default: 'docker.io/sonarsource/sonar-scanner-cli:12.1'
+      description: Imagem do SonarQube Scanner CLI usada para executar a análise.
+  stepTemplate:
+    env:
+      - name: SONAR_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: sonarqube-secret
+            key: token
+  steps:
+    - name: sonar-properties-create
+      image: registry.access.redhat.com/ubi8/ubi-minimal:8.9
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: SONAR_HOST_URL
+          value: $(params.SONAR_HOST_URL)
+        - name: SONAR_PROJECT_KEY
+          value: $(params.SONAR_PROJECT_KEY)
+        - name: PROJECT_VERSION
+          value: $(params.PROJECT_VERSION)
+        - name: SOURCE_TO_SCAN
+          value: $(params.SOURCE_TO_SCAN)
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        replaceValues() {
+          filename=$1
+          thekey=$2
+          newvalue=$3
+
+          if ! grep -q "^[#]*\s*${thekey}=.*" "$filename"; then
+            echo "$thekey=$newvalue" >>"$filename"
+          else
+            sed -i "s|^[#]*\s*${thekey}=.*|$thekey=$newvalue|" "$filename"
+          fi
+        }
+
+        PROPERTIES_FILE="$(workspaces.source.path)/sonar-project.properties"
+
+        if [[ ! -f "$PROPERTIES_FILE" ]]; then
+          touch "$PROPERTIES_FILE"
+          echo "sonar.sources=${SOURCE_TO_SCAN}" >> "$PROPERTIES_FILE"
+        fi
+
+        replaceValues "$PROPERTIES_FILE" sonar.host.url "${SONAR_HOST_URL}"
+        replaceValues "$PROPERTIES_FILE" sonar.projectKey "${SONAR_PROJECT_KEY}"
+        replaceValues "$PROPERTIES_FILE" sonar.projectVersion "${PROJECT_VERSION}"
+
+        echo "sonar-project.properties:"
+        cat "$PROPERTIES_FILE"
+
+        # sonar.token é adicionado só depois do cat acima, para nunca aparecer no log do step.
+        replaceValues "$PROPERTIES_FILE" sonar.token "${SONAR_TOKEN}"
+
+    - name: sonar-scan
+      image: $(params.SONAR_SCANNER_IMAGE)
+      workingDir: $(workspaces.source.path)
+      command:
+        - sonar-scanner
