@@ -34,6 +34,10 @@ spec:
       type: string
       default: '.'
       description: Caminhos (separados por vírgula) para os diretórios com o código-fonte.
+    - name: SONAR_JAVA_BINARIES
+      type: string
+      default: 'target/classes'
+      description: Caminhos (separados por vírgula) para as classes Java compiladas pelo maven-package.
     - name: SONAR_SCANNER_IMAGE
       type: string
       default: 'docker.io/sonarsource/sonar-scanner-cli:12.1'
@@ -58,6 +62,8 @@ spec:
           value: $(params.PROJECT_VERSION)
         - name: SOURCE_TO_SCAN
           value: $(params.SOURCE_TO_SCAN)
+        - name: SONAR_JAVA_BINARIES
+          value: $(params.SONAR_JAVA_BINARIES)
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
@@ -84,6 +90,7 @@ spec:
         replaceValues "$PROPERTIES_FILE" sonar.host.url "${SONAR_HOST_URL}"
         replaceValues "$PROPERTIES_FILE" sonar.projectKey "${SONAR_PROJECT_KEY}"
         replaceValues "$PROPERTIES_FILE" sonar.projectVersion "${PROJECT_VERSION}"
+        replaceValues "$PROPERTIES_FILE" sonar.java.binaries "${SONAR_JAVA_BINARIES}"
 
         echo "sonar-project.properties:"
         cat "$PROPERTIES_FILE"
