@@ -164,7 +164,7 @@ spec:
       when:
         - input: '$(params.ENVIRONMENT_TO_DEPLOY)'
           operator: in
-          values: ['dev']
+          values: ['teste']
       taskRef:
         kind: Task
         name: sonarqube-scanner
