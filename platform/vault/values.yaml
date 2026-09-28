@@ -18,6 +18,10 @@ vault:
   ui:
     enabled: true
   server:
+    # Nome completo: o nome curto "hashicorp/vault" é resolvido pelo OpenShift
+    # para registry.connect.redhat.com, que não publica todas as tags.
+    image:
+      repository: docker.io/hashicorp/vault
     # Modo dev: em memória, já desbloqueado. Um restart apaga os dados:
     # rode scripts/seed-vault.sh de novo. Não use em produção.
     dev:
