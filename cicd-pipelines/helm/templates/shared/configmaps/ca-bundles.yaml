@@ -1,0 +1,22 @@
+# CA bundles mounted by OpenShift Pipelines into every TaskRun pod at
+# /tekton-custom-certs (SSL_CERT_DIR). The operator creates these ConfigMaps
+# on its own only outside the openshift-* namespaces, so the chart creates them
+# here. Without them, buildah can't push to the internal registry
+# (x509: certificate signed by unknown authority).
+# The data is filled in by OpenShift itself and is not declared here.
+---
+# service-ca.crt: CA that signs the internal Services (e.g. image-registry.openshift-image-registry.svc)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-service-cabundle
+  annotations:
+    service.beta.openshift.io/inject-cabundle: 'true'
+---
+# ca-bundle.crt: the cluster's trusted bundle (proxy/custom CAs + system CAs)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-trusted-cabundle
+  labels:
+    config.openshift.io/inject-trusted-cabundle: 'true'
