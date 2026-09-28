@@ -61,5 +61,4 @@ Ainda não instaladas no cluster; as pipelines existem mas precisam delas para e
 - **SonarQube** em `sonarqube.<clusterDomain>`.
 - **Nexus** em `nexus.<clusterDomain>`.
 - **Imagem yq** (`cicd-pipelines/raw/custom-images/yq`) no namespace `openshift`.
-- **Task `argocd-task-sync-and-wait`** no namespace `openshift-pipelines`.
 - ServiceNow: fora do escopo (`serviceNow.enabled: false`).
