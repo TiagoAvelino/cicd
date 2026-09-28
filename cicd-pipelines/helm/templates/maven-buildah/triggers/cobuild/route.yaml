@@ -4,7 +4,7 @@ apiVersion: route.openshift.io/v1
 metadata:
   name: cobuild-maven-buildah
 spec:
-  host: 
+  host: {{ include "cicd.routeHost" (dict "name" "cobuild-maven-buildah" "root" $) }}
   to:
     kind: Service
     name: el-cobuild-maven-buildah

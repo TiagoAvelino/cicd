@@ -170,7 +170,7 @@ spec:
         name: sonarqube-scanner
       params:
         - name: SONAR_HOST_URL
-          value: 'https://sonarqube.apps.ocpbm-1.inep.gov.br'
+          value: '{{ include "cicd.sonarqubeUrl" . }}'
         - name: SONAR_PROJECT_KEY
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: PROJECT_VERSION
@@ -296,6 +296,7 @@ spec:
           value: 'v3.4.4'
       runAfter:
         - push-gitops-repo
+  {{- if .Values.serviceNow.enabled }}
   finally:
     - name: notify-servicenow
       taskRef:
@@ -319,3 +320,4 @@ spec:
           value: '10'
         - name: current-step
           value: '10'
+  {{- end }}

@@ -229,7 +229,7 @@ spec:
         values: ["dev"]
       - input: "$(params.APP_SOURCE_REPO_PATH)"
         operator: in
-        values: ["sistemas/enem19-participante-web"]
+        values: [{{ .Values.serviceNow.dcvAppRepoPath | quote }}]
       taskRef:
         kind: Task
         name: get-gitops-commit-sha
@@ -247,7 +247,7 @@ spec:
           values: ["dev"]
         - input: "$(params.APP_SOURCE_REPO_PATH)"
           operator: in
-          values: ["sistemas/enem19-participante-web"]
+          values: [{{ .Values.serviceNow.dcvAppRepoPath | quote }}]
       taskRef:
         kind: Task
         name: notify-servicenow-dcv
@@ -266,7 +266,7 @@ spec:
           values: ["dev"]
         - input: "$(params.APP_SOURCE_REPO_PATH)"
           operator: in
-          values: ["sistemas/enem19-participante-web"]
+          values: [{{ .Values.serviceNow.dcvAppRepoPath | quote }}]
       taskRef:
         kind: Task
         name: tag-gitops-sn-change
@@ -286,7 +286,7 @@ spec:
       when:
         - input: "$(params.APP_SOURCE_REPO_PATH)"
           operator: notin
-          values: ["sistemas/enem19-participante-web"]
+          values: [{{ .Values.serviceNow.dcvAppRepoPath | quote }}]
       taskRef:
         resolver: cluster
         params:
@@ -304,11 +304,11 @@ spec:
       runAfter:
         - push-gitops-repo
 
-    - name: argocd-sync-enem-non-dev
+    - name: argocd-sync-dcv-non-dev
       when:
         - input: "$(params.APP_SOURCE_REPO_PATH)"
           operator: in
-          values: ["sistemas/enem19-participante-web"]
+          values: [{{ .Values.serviceNow.dcvAppRepoPath | quote }}]
         - input: "$(params.ENVIRONMENT_TO_DEPLOY)"
           operator: notin
           values: ["dev"]
@@ -336,7 +336,7 @@ spec:
           values: ["dev"]
         - input: "$(params.APP_SOURCE_REPO_PATH)"
           operator: in
-          values: ["sistemas/enem19-participante-web"]
+          values: [{{ .Values.serviceNow.dcvAppRepoPath | quote }}]
       taskRef:
         resolver: cluster
         params:

@@ -4,7 +4,7 @@ apiVersion: route.openshift.io/v1
 metadata:
   name: generic-buildah
 spec:
-  host: 
+  host: {{ include "cicd.routeHost" (dict "name" "generic-buildah" "root" $) }}
   to:
     kind: Service
     name: el-generic-buildah

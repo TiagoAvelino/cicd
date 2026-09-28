@@ -4,7 +4,10 @@ metadata:
   name: maven-repo-pvc
 spec:
   accessModes:
-    - ReadWriteMany
+    - {{ .Values.maven.repoPvc.accessMode }}
+  {{- with .Values.maven.repoPvc.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
   resources:
     requests:
-      storage: 10Gi
+      storage: {{ .Values.maven.repoPvc.size }}

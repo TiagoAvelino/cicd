@@ -1,1 +1,35 @@
-# Não preencha o values.yaml, deixe-o vazio.
+# Valores padrão (fictícios). Os valores reais de cada cluster/namespace são
+# informados pelo app-of-apps do Argo CD (argocd/apps/values.yaml).
+
+# Wildcard de apps do cluster (ex.: apps.meu-cluster.example.com).
+# Usado para montar as URLs das Routes e das ferramentas periféricas.
+clusterDomain: apps.cluster.example.com
+
+# Host do Git usado pelas pipelines (anotação tekton.dev/git-0 do secret git-credentials).
+gitHost: https://github.com
+
+sonarqube:
+  # Vazio = https://sonarqube.<clusterDomain>
+  hostUrl: ''
+
+maven:
+  # Vazio = https://nexus.<clusterDomain>/repository/maven-public/
+  mirrorUrl: ''
+  repoPvc:
+    accessMode: ReadWriteMany
+    size: 10Gi
+    storageClassName: ''
+
+# Secrets vindos do HashiCorp Vault via External Secrets Operator.
+externalSecrets:
+  enabled: false
+  secretStoreName: hashicorp-vault
+  secretStoreKind: ClusterSecretStore
+  keyPrefix: kv/cicd
+
+# Integração com o ServiceNow (fora do escopo da demonstração).
+serviceNow:
+  enabled: false
+  baseUrl: https://example.service-now.com
+  # Repositório (grupo/projeto) que dispara o fluxo DCV no generic-buildah.
+  dcvAppRepoPath: sistemas/app-exemplo

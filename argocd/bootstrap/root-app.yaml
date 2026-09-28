@@ -1,0 +1,23 @@
+# Aplicação raiz (app of apps). Aplicar uma única vez no cluster:
+#   oc apply -f argocd/bootstrap/root-app.yaml
+# A partir daí tudo é gerenciado pelo Git (argocd/apps/values.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cicd-root
+  namespace: openshift-gitops
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/TiagoAvelino/cicd.git
+    targetRevision: main
+    path: argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openshift-gitops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

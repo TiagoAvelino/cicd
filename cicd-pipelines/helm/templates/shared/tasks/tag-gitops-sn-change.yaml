@@ -3,7 +3,7 @@ kind: Task
 metadata:
   name: tag-gitops-sn-change
   labels:
-    app.kubernetes.io/part-of: vaexpert-dcv-marco1
+    app.kubernetes.io/part-of: cicd-servicenow-dcv
 spec:
   description: >
     Tag padded sn_devops_change-<CR>0 no commit GitOps (regra A1 parser ServiceNow).

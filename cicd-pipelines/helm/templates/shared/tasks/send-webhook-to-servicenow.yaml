@@ -20,7 +20,7 @@ spec:
     # Parâmetros de Conexão ServiceNow
     - name: servicenow-url
       type: string
-      description: 'URL base da instância ServiceNow (ex: https://inepdesen.service-now.com)'
+      description: 'URL base da instância ServiceNow (ex: https://example.service-now.com)'
       default: ''
 
     - name: servicenow-user

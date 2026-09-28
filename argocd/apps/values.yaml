@@ -1,0 +1,34 @@
+# Repositório Git com os manifestos (este repositório).
+repoURL: https://github.com/TiagoAvelino/cicd.git
+targetRevision: main
+
+# Namespace da instância do Argo CD (OpenShift GitOps).
+argocdNamespace: openshift-gitops
+
+# Operador do OpenShift Pipelines (pré-requisito para os CRDs do Tekton).
+openshiftPipelinesOperator:
+  enabled: true
+  channel: latest
+
+# Valores comuns a todos os namespaces, repassados ao chart cicd-pipelines/helm.
+pipelinesDefaults:
+  clusterDomain: apps.tiago-cluster.sandbox375.opentlc.com
+  gitHost: https://github.com
+  maven:
+    repoPvc:
+      # O cluster só tem storage EBS (gp3-csi), que não suporta ReadWriteMany.
+      accessMode: ReadWriteOnce
+  externalSecrets:
+    enabled: false
+  serviceNow:
+    enabled: false
+
+# Um item por namespace onde as pipelines devem existir. Para publicar em
+# outro namespace basta adicionar um item; "values" sobrescreve pipelinesDefaults.
+pipelineNamespaces:
+  - name: openshift-cicd
+    values: {}
+  # - name: outro-namespace
+  #   values:
+  #     externalSecrets:
+  #       enabled: true

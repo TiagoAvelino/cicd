@@ -1,0 +1,5 @@
+apiVersion: v2
+name: cicd-apps
+description: App of apps que gera uma Application do Argo CD por namespace de pipelines
+type: application
+version: 0.1.0

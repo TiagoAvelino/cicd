@@ -3,13 +3,13 @@ kind: Task
 metadata:
   name: notify-servicenow-dcv
   labels:
-    app.kubernetes.io/part-of: vaexpert-dcv-marco1
+    app.kubernetes.io/part-of: cicd-servicenow-dcv
 spec:
   description: >
-    Fase 1 DCV — stepMapping + changeControl após promote GitOps (ENEM DEV piloto).
+    Fase 1 DCV — stepMapping + changeControl após promote GitOps (piloto DCV).
     POST changeControl não devolve o número da CR (OOTB); faz poll em change_request
     pelo short_description contendo o pipeline-run-uid.
-    Secret: servicenow-devops-integration (namespace enem-cicd).
+    Secret: servicenow-devops-integration (mesmo namespace da pipeline).
   params:
     - name: pipeline-run-uid
       type: string
@@ -17,16 +17,22 @@ spec:
       type: string
     - name: sn-base-url
       type: string
-      default: "https://inepdesen.service-now.com"
+      default: {{ .Values.serviceNow.baseUrl | quote }}
+    - name: orchestration-task-url
+      type: string
+      default: "{{ .Values.gitHost }}/{{ .Values.serviceNow.dcvAppRepoPath }}"
+    - name: orchestration-task-name
+      type: string
+      default: "{{ .Values.serviceNow.dcvAppRepoPath }}#deploy"
     - name: gitlab-tool-id
       type: string
-      default: "b687f1d63b810b1019a26337f4e45aec"
+      default: "00000000000000000000000000000001"
     - name: std-change-producer
       type: string
-      default: "281ec9a4874e0f50b525cbf30cbb350a"
+      default: "00000000000000000000000000000002"
     - name: assignment-group
       type: string
-      default: "2ffbc0ebfb047650253bffd16eefdcc9"
+      default: "00000000000000000000000000000003"
     - name: poll-attempts
       type: string
       default: "12"
@@ -53,14 +59,14 @@ spec:
       script: |
         #!/bin/sh
         set -e
-        TASK_URL="http://git.inep.gov.br/gitops/sistemas/enem19-participante-web/-/pipelines/$(params.pipeline-run-uid)"
+        TASK_URL="$(params.orchestration-task-url)/-/pipelines/$(params.pipeline-run-uid)"
         curl -sf -u "$SN_USER:$SN_PASS" \
           -H "Content-Type: application/json" \
           -X POST \
           "$(params.sn-base-url)/api/sn_devops/devops/orchestration/stepMapping?toolId=$(params.gitlab-tool-id)&toolType=gitlab" \
           -d "{
             \"orchestrationTaskURL\": \"${TASK_URL}\",
-            \"orchestrationTaskName\": \"GitOps/Sistemas/enem19-participante-web#deploy\",
+            \"orchestrationTaskName\": \"$(params.orchestration-task-name)\",
             \"branchName\": \"main\",
             \"isMultiBranch\": \"false\"
           }"
@@ -81,8 +87,8 @@ spec:
       script: |
         #!/bin/sh
         set -e
-        TASK_URL="http://git.inep.gov.br/gitops/sistemas/enem19-participante-web/-/pipelines/$(params.pipeline-run-uid)"
-        SHORT_DESC="[VAE M1] Deploy ENEM DEV $(params.pipeline-run-uid)"
+        TASK_URL="$(params.orchestration-task-url)/-/pipelines/$(params.pipeline-run-uid)"
+        SHORT_DESC="[CICD] Deploy $(params.pipeline-run-uid)"
         # NÃO usar $$(date) dentro de RESP=$(curl ...): no ash o ")" do date fecha o RESP=$( cedo
         # e gera "syntax error: unexpected ( (expecting fi)".
         RESP=$(curl -sf -u "$SN_USER:$SN_PASS" \
@@ -92,9 +98,9 @@ spec:
           -d "{
             \"callbackURL\": \"${TASK_URL}/callback\",
             \"orchestrationTaskURL\": \"${TASK_URL}\",
-            \"orchestrationTaskName\": \"GitOps/Sistemas/enem19-participante-web#deploy\",
+            \"orchestrationTaskName\": \"$(params.orchestration-task-name)\",
             \"orchestrationTaskDetails\": {
-              \"message\": \"ENEM DEV deploy $(params.gitops-commit-sha)\",
+              \"message\": \"Deploy $(params.gitops-commit-sha)\",
               \"triggerType\": \"user\"
             },
             \"changeRequestDetails\": {

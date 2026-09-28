@@ -1,0 +1,53 @@
+{{- range .Values.pipelineNamespaces }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cicd-pipelines-{{ .name }}
+  namespace: {{ $.Values.argocdNamespace }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.targetRevision }}
+    path: cicd-pipelines/helm
+    helm:
+      releaseName: cicd-pipelines
+      valuesObject:
+        {{- mergeOverwrite (deepCopy $.Values.pipelinesDefaults) (.values | default dict) | toYaml | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .name }}
+  # O OpenShift adiciona os secrets de dockercfg à SA pipeline.
+  ignoreDifferences:
+    - kind: ServiceAccount
+      name: pipeline
+      jsonPointers:
+        - /imagePullSecrets
+        - /secrets
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        # Dá ao Argo CD (openshift-gitops) permissão de gerenciar o namespace.
+        argocd.argoproj.io/managed-by: {{ $.Values.argocdNamespace }}
+        # buildah precisa de SETFCAP (permitido no perfil baseline).
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/audit: baseline
+        pod-security.kubernetes.io/warn: baseline
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+      # Os CRDs do Tekton surgem só depois que o operador termina de instalar.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 20
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
