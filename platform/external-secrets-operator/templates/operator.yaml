@@ -24,4 +24,17 @@ apiVersion: operator.openshift.io/v1alpha1
 kind: ExternalSecretsConfig
 metadata:
   name: cluster
-spec: {}
+spec:
+  controllerConfig:
+    # O operador aplica deny-all no namespace external-secrets; libera só o Vault.
+    networkPolicies:
+      - name: allow-egress-to-vault
+        componentName: ExternalSecretsCoreController
+        egress:
+          - to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: {{ .Values.vault.serviceAccountNamespace }}
+            ports:
+              - protocol: TCP
+                port: 8200
