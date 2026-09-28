@@ -1,4 +1,6 @@
 ---
+# The application repository is also the GitOps repository:
+# manifests live on its `kustomize` branch (read by ArgoCD, updated by the pipeline).
 apiVersion: triggers.tekton.dev/v1beta1
 kind: TriggerTemplate
 metadata:
@@ -13,7 +15,6 @@ spec:
     - name: app_source_repo_branch_handled
     - name: app_source_repo_commit_hash
     - name: app_source_repo_commit_hash_full
-    - name: app_source_repo_merged_branch_last_commit_hash
     - name: environment_to_deploy
     - name: app_source_repo_path
     - name: url_encoded_app_source_repo_path
@@ -50,10 +51,10 @@ spec:
             value: $(tt.params.environment_to_deploy)
 
           - name: REGISTRY_URL
-            value: "image-registry.openshift-image-registry.svc:5000"
+            value: 'image-registry.openshift-image-registry.svc:5000'
 
           - name: GIT_URL
-            value: "$(tt.params.git_protocol)$(tt.params.git_hostname)"
+            value: '$(tt.params.git_protocol)$(tt.params.git_hostname)'
 
           - name: APP_SOURCE_REPO_URL
             value: $(tt.params.app_source_repo_url)
@@ -79,5 +80,9 @@ spec:
           - name: APP_SOURCE_REPO_PUSH_TIMESTAMP
             value: $(tt.params.push_timestamp)
 
+          # Same repository as the application source
           - name: APP_GITOPS_REPO_URL
-            value: '$(tt.params.git_protocol)$(tt.params.git_hostname)/gitops/$(tt.params.app_source_repo_path)'
+            value: $(tt.params.app_source_repo_url)
+
+          - name: GITOPS_BRANCH
+            value: kustomize

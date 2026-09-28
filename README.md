@@ -77,6 +77,7 @@ os grava a partir do próprio cluster; nenhum valor passa pelo Git:
 | `kv/cicd/redhat-pull-secret` | `redhat-pull-secret` (dockerconfigjson) | `openshift-config/pull-secret` |
 | `kv/cicd/sonarqube/sonarqube-token` | `sonarqube-token` | token `tekton` gerado na API do SonarQube |
 | `kv/cicd/argocd` | `argocd-env-secret` | admin do `openshift-gitops-cluster` |
+| `kv/cicd/github-webhook` | `github-webhook-secret` | gerado no primeiro seed (mesmo valor do *Secret* dos webhooks no GitHub) |
 
 As senhas de admin do SonarQube (`sonarqube/sonarqube-admin`) e do Nexus
 (`nexus/nexus-admin`) e a do banco do Sonar são geradas pelo External Secrets
@@ -95,13 +96,34 @@ Secrets já criados continuam nos namespaces, mas param de ser atualizados até 
 O script reaplica a configuração do Vault, grava os segredos e força a sincronização
 dos ExternalSecrets.
 
+## Disparo por webhook (GitHub)
+
+Os EventListeners (`maven-buildah`, `generic-buildah` e as variantes `cobuild-*`)
+recebem webhooks de **push do GitHub**:
+
+- A assinatura é validada pelo ClusterInterceptor `github` com o Secret `github-webhook-secret`.
+- Só as branches `dev`, `hml` e `prod` disparam a pipeline, e o nome da branch é o ambiente.
+  As demais (`main`, `kustomize`...) são ignoradas.
+- O repositório da aplicação também é o repositório GitOps. A pipeline atualiza a imagem na
+  branch `kustomize` (`GITOPS_BRANCH`), que é a branch observada pelo Argo CD.
+- No cobuild, o app (item de `apps[]` no `.tekton.yaml`) vai na URL do webhook:
+  `https://<route>/?app=<nome>`.
+
+Para configurar, em *Settings → Webhooks* do repositório da aplicação:
+
+| Campo | Valor |
+|---|---|
+| Payload URL | `https://maven-buildah-openshift-cicd.<clusterDomain>` (ou `generic-buildah-...`) |
+| Content type | `application/json` |
+| Secret | `oc get secret github-webhook-secret -n openshift-cicd -o jsonpath='{.data.secretToken}' \| base64 -d` |
+| Events | *Just the push event* |
+
+O PAT em `kv/cicd/git` (o do Argo CD) precisa de permissão de escrita no repositório da
+aplicação, porque a pipeline faz push na branch `kustomize`.
+
 ## Fora do escopo
 
 - **ServiceNow**: desligado (`serviceNow.enabled: false`).
-- **Disparo por webhook**: os TriggerBindings esperam payload do **GitLab**
-  (`body.project.web_url`, `body.repository.git_http_url`) e um repositório GitOps em
-  `<host>/gitops/<caminho-do-app>` com `overlays/<ambiente>`. Com GitHub é preciso
-  adaptar os bindings.
 - **Maven**: a task `maven-custom` usa `ubi8/openjdk-21` (Maven 3.8.5). Projetos com
   `maven-enforcer` exigindo Maven ≥ 3.9 precisam de `-Denforcer.skip=true` nos goals
   do `.tekton.yaml` ou de outra imagem.

@@ -1,4 +1,10 @@
 ---
+# GitHub push webhook -> generic-buildah pipeline.
+# Only the dev, hml and prod branches trigger a run; the branch name is the environment.
+# Pushes to any other branch (main, kustomize = GitOps branch updated by the pipeline) are ignored.
+# Cobuild: the app to build (entry of apps[] in .tekton.yaml) is passed as a query
+# parameter in the webhook URL, e.g. https://<route-host>/?app=<app-name>
+# (GitHub webhooks do not support custom headers).
 apiVersion: triggers.tekton.dev/v1beta1
 kind: EventListener
 metadata:
@@ -15,8 +21,22 @@ spec:
       interceptors:
         - ref:
             kind: ClusterInterceptor
+            name: github
+          params:
+            - name: secretRef
+              value:
+                secretName: github-webhook-secret
+                secretKey: secretToken
+            - name: eventTypes
+              value:
+                - push
+        - ref:
+            kind: ClusterInterceptor
             name: cel
           params:
+            - name: filter
+              value: >-
+                body.ref in ['refs/heads/dev', 'refs/heads/hml', 'refs/heads/prod'] && !body.deleted
             - name: overlays
               value:
                 - key: branch_name
@@ -26,25 +46,28 @@ spec:
                   expression: 'body.ref.lowerAscii().replace("refs/heads/","").replace("/","-")'
 
                 - key: environment_to_deploy
-                  expression: 'body.ref.lowerAscii().replace("refs/heads/","").replace("openshift/desenvolvimento","dev").replace("openshift/homologacao","hml").replace("openshift/producao","prd").replace("openshift/judicial","jud").replace("openshift/stress","str").replace("openshift/treinamento","trn").replace("openshift/clone","cln")'
+                  expression: 'body.ref.lowerAscii().replace("refs/heads/","")'
 
                 - key: hash_commit
                   expression: 'body.after.substring(0,8)'
 
                 - key: app_source_repo_path
-                  expression: 'body.project.web_url.replace("://","").substring(body.project.web_url.replace("://","").indexOf("/")+1)'
+                  expression: 'body.repository.full_name'
 
                 - key: url_encoded_app_source_repo_path
-                  expression: 'body.project.web_url.replace("://","").substring(body.project.web_url.replace("://","").indexOf("/")+1).replace("/","%2F")'
+                  expression: 'body.repository.full_name.replace("/","%2F")'
 
                 - key: app_name
-                  expression: 'body.project.web_url.replace("://","").substring(body.project.web_url.replace("://","").indexOf("/")+1).substring(body.project.web_url.replace("://","").substring(body.project.web_url.replace("://","").indexOf("/")+1).indexOf("/")+1).replace("/","-").lowerAscii()'
+                  expression: 'body.repository.name.lowerAscii()'
 
                 - key: project_name
-                  expression: 'body.project.web_url.replace("://","").substring(body.project.web_url.replace("://","").indexOf("/")+1).substring(0,body.project.web_url.replace("://","").substring(body.project.web_url.replace("://","").indexOf("/")+1).indexOf("/")).replace("/","-").lowerAscii()'
+                  expression: 'body.repository.owner.login.lowerAscii()'
 
                 - key: git_protocol
-                  expression: 'body.project.web_url.substring(0, body.project.web_url.indexOf("://") + 3)'
+                  expression: 'body.repository.html_url.substring(0, body.repository.html_url.indexOf("://") + 3)'
 
                 - key: git_hostname
-                  expression: 'body.project.web_url.substring(body.project.web_url.indexOf("://") + 3, body.project.web_url.indexOf("/", body.project.web_url.indexOf("://") + 3))'
+                  expression: 'body.repository.html_url.substring(body.repository.html_url.indexOf("://") + 3, body.repository.html_url.indexOf("/", body.repository.html_url.indexOf("://") + 3))'
+
+                - key: cobuild_app_name
+                  expression: 'requestURL.parseURL().query["app"][0]'

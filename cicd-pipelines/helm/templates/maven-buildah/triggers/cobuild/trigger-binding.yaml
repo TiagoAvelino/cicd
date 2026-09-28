@@ -12,9 +12,9 @@ spec:
     - name: project_name
       value: $(extensions.project_name)
     - name: app_source_repo_url
-      value: $(body.repository.git_http_url)
+      value: $(body.repository.clone_url)
     - name: app_source_repo_id
-      value: $(body.project_id)
+      value: $(body.repository.id)
     - name: app_source_repo_branch
       value: $(extensions.branch_name)
     - name: app_source_repo_branch_handled
@@ -24,7 +24,7 @@ spec:
     - name: app_source_repo_commit_hash_full
       value: $(body.after)
     - name: push_timestamp
-      value: $(body.commits[-1].timestamp)
+      value: $(body.head_commit.timestamp)
     - name: app_source_repo_path
       value: $(extensions.app_source_repo_path)
     - name: url_encoded_app_source_repo_path
@@ -34,4 +34,4 @@ spec:
     - name: git_hostname
       value: $(extensions.git_hostname)
     - name: cobuild_app_name
-      value: $(header.app)
+      value: $(extensions.cobuild_app_name)

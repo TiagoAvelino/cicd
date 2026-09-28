@@ -33,6 +33,9 @@ spec:
       type: string
     - name: APP_GITOPS_REPO_URL
       type: string
+    - name: GITOPS_BRANCH
+      type: string
+      default: main
     - name: PIPELINE_NAME_CAMEL_CASE
       type: string
       default: genericBuildah
@@ -85,6 +88,8 @@ spec:
       params:
         - name: URL
           value: '$(params.APP_GITOPS_REPO_URL)'
+        - name: REVISION
+          value: '$(params.GITOPS_BRANCH)'
         - name: deleteExisting
           value: 'true'
       workspaces:
@@ -207,14 +212,14 @@ spec:
           value: 'false'
         - name: GIT_SCRIPT
           value: |
-            git fetch origin main:refs/remotes/origin/main
-            git checkout -B main origin/main
+            git fetch origin $(params.GITOPS_BRANCH):refs/remotes/origin/$(params.GITOPS_BRANCH)
+            git checkout -B $(params.GITOPS_BRANCH) origin/$(params.GITOPS_BRANCH)
             git add .
             git status
             git commit -m "[OpenShift Pipelines] Update $(params.ENVIRONMENT_TO_DEPLOY) environment to $(params.APP_SOURCE_REPO_COMMIT_HASH)" || echo "No changes to commit"
             rm -fr ".git/rebase-merge"
-            git pull --rebase origin main
-            git push origin main
+            git pull --rebase origin $(params.GITOPS_BRANCH)
+            git push origin $(params.GITOPS_BRANCH)
       workspaces:
         - name: source
           workspace: main-workspace
