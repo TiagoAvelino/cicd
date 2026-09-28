@@ -30,7 +30,15 @@ Pré-requisitos: OpenShift GitOps instalado e o Secret de repositório do Argo C
 ```bash
 oc apply -f argocd/bootstrap/root-app.yaml   # 1. cria tudo via Argo CD
 ./scripts/seed-vault.sh                      # 2. popula o Vault (após as Applications ficarem Healthy)
+# 3. habilita o plugin do OpenShift Pipelines no console (uma vez por cluster)
+oc patch console.operator.openshift.io cluster --type json \
+  -p '[{"op":"add","path":"/spec/plugins/-","value":"pipelines-console-plugin"}]'
 ```
+
+O operador instalado por Subscription cria o `ConsolePlugin`, mas não o habilita.
+Na instalação pelo console, é o OLM que pergunta se o plugin deve ser habilitado.
+A lista `spec.plugins` do Console é atômica, por isso o Argo CD não a gerencia:
+se gerenciasse, sobrescreveria os plugins adicionados por outros operadores.
 
 A `cicd-root` cria uma Application por item de `platform` e uma
 `cicd-pipelines-<namespace>` por item de `pipelineNamespaces`. As ondas de sync
