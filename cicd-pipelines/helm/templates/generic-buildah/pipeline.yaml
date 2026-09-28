@@ -305,7 +305,7 @@ spec:
         - name: application-name
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
-          value: 'HEAD'
+          value: '$(params.GITOPS_BRANCH)'
       runAfter:
         - push-gitops-repo
 
@@ -330,7 +330,7 @@ spec:
         - name: application-name
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
-          value: 'HEAD'
+          value: '$(params.GITOPS_BRANCH)'
       runAfter:
         - push-gitops-repo
 
@@ -355,6 +355,6 @@ spec:
         - name: application-name
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
-          value: 'HEAD'
+          value: '$(params.GITOPS_BRANCH)'
       runAfter:
         - tag-gitops-sn-change

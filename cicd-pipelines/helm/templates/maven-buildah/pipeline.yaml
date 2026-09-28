@@ -296,7 +296,7 @@ spec:
         - name: application-name
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: revision
-          value: 'HEAD'
+          value: '$(params.GITOPS_BRANCH)'
         - name: argocd-version
           value: 'v3.4.4'
       runAfter:
