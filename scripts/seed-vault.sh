@@ -62,4 +62,13 @@ SONAR_TOKEN=$(curl -sf -u "$SONAR_AUTH" -X POST "$SONAR_URL/api/user_tokens/gene
   --data-urlencode "name=$SONAR_TOKEN_NAME" --data-urlencode type=GLOBAL_ANALYSIS_TOKEN | jq -r .token)
 put "$PREFIX/sonarqube/sonarqube-token" "$(jq -n --arg t "$SONAR_TOKEN" '{token: $t}')"
 
-echo "Pronto. Os ExternalSecrets sincronizam em até 10s."
+# Após falhas (ex.: Vault reiniciado), o External Secrets entra em backoff; força a
+# sincronização imediata em todos os namespaces que consomem o store.
+echo ">> Forçando sincronização dos ExternalSecrets do store hashicorp-vault"
+oc get externalsecret -A -o json \
+  | jq -r '.items[] | select(.spec.secretStoreRef.name=="hashicorp-vault") | "\(.metadata.namespace) \(.metadata.name)"' \
+  | while read -r ns name; do
+      oc annotate externalsecret "$name" -n "$ns" force-sync="$(date +%s)" --overwrite >/dev/null
+    done
+
+echo "Pronto."

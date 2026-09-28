@@ -1,33 +1,40 @@
 # CI/CD com Tekton + Argo CD
 
-Pipelines Tekton (`maven-buildah` e `generic-buildah`) publicadas via Argo CD
-(OpenShift GitOps) usando o padrão *app of apps*.
+Pipelines Tekton (`maven-buildah` e `generic-buildah`) e as ferramentas de que elas
+dependem (Vault + External Secrets, SonarQube, Nexus e imagem yq), publicadas via
+Argo CD (OpenShift GitOps) usando o padrão *app of apps*.
 
 ## Estrutura
 
 ```
 argocd/
-  bootstrap/root-app.yaml   # Application raiz, aplicada uma única vez
-  apps/                     # Chart do app of apps (gera as Applications filhas)
-    values.yaml             # <- configuração de namespaces e do cluster
+  bootstrap/root-app.yaml        # Application raiz, aplicada uma única vez
+  apps/                          # Chart do app of apps (gera as Applications filhas)
+    values.yaml                  # <- componentes de plataforma, namespaces e cluster
 platform/
-  openshift-pipelines-operator/  # Subscription do operador OpenShift Pipelines
-cicd-pipelines/
-  helm/                     # Chart com pipelines, tasks, triggers e RBAC
-  raw/custom-images/yq/     # Imagem yq usada pelas tasks (namespace openshift)
+  openshift-pipelines-operator/  # Operador OpenShift Pipelines
+  external-secrets-operator/     # Operador External Secrets + ClusterSecretStore hashicorp-vault
+  vault/                         # HashiCorp Vault (modo dev) + Job de configuração
+  sonarqube/                     # SonarQube Community + PostgreSQL
+  nexus/                         # Nexus Repository (mirror Maven)
+  yq-image/                      # Imagem yq no namespace openshift
+cicd-pipelines/helm/             # Chart com pipelines, tasks, triggers, RBAC e ExternalSecrets
+scripts/seed-vault.sh            # Popula os segredos das pipelines no Vault
 ```
 
 ## Bootstrap
 
+Pré-requisitos: OpenShift GitOps instalado e o Secret de repositório do Argo CD
+(`repo-github-cicd` em `openshift-gitops`) com acesso a este repositório.
+
 ```bash
-oc apply -f argocd/bootstrap/root-app.yaml
+oc apply -f argocd/bootstrap/root-app.yaml   # 1. cria tudo via Argo CD
+./scripts/seed-vault.sh                      # 2. popula o Vault (após as Applications ficarem Healthy)
 ```
 
-A `cicd-root` cria:
-
-- `openshift-pipelines-operator`: instala o operador OpenShift Pipelines;
-- `cicd-pipelines-<namespace>`: uma Application por item de
-  `pipelineNamespaces`, que cria o namespace (se não existir) e instala o chart.
+A `cicd-root` cria uma Application por item de `platform` e uma
+`cicd-pipelines-<namespace>` por item de `pipelineNamespaces`. As ondas de sync
+ordenam a criação; a convergência vem do retry de cada Application.
 
 ## Publicar as pipelines em outro namespace
 
@@ -41,24 +48,60 @@ pipelineNamespaces:
     values: {}   # sobrescreve pipelinesDefaults se necessário
 ```
 
+O ClusterSecretStore é compartilhado: o novo namespace recebe os mesmos segredos
+sem passo adicional (rode `scripts/seed-vault.sh` só se o Vault tiver reiniciado).
+
 ## URLs do cluster
 
-Todas as URLs são derivadas de `clusterDomain` (wildcard `*.apps` do cluster):
+Todas as URLs são derivadas de `clusterDomain` (wildcard `*.apps` do cluster).
+O certificado do `*.apps` é autoassinado e as ferramentas Java (Maven e
+sonar-scanner) o rejeitariam, por isso **as pipelines usam HTTP** nas Routes de
+SonarQube e Nexus (`insecureEdgeTerminationPolicy: Allow`). No navegador, use HTTPS.
 
 | Recurso | URL |
 |---|---|
-| Routes dos EventListeners | `<eventlistener>-<namespace>.<clusterDomain>` |
-| SonarQube | `https://sonarqube.<clusterDomain>` (ou `sonarqube.hostUrl`) |
-| Mirror Maven (Nexus) | `https://nexus.<clusterDomain>/repository/maven-public/` (ou `maven.mirrorUrl`) |
+| Routes dos EventListeners | `https://<eventlistener>-<namespace>.<clusterDomain>` |
+| SonarQube | `http(s)://sonarqube.<clusterDomain>` (ou `sonarqube.hostUrl`) |
+| Nexus (mirror Maven) | `http(s)://nexus.<clusterDomain>/repository/maven-public/` (ou `maven.mirrorUrl`) |
+| Vault (UI) | `https://vault.<clusterDomain>` |
 
-## Segunda etapa (ferramentas periféricas)
+## Segredos
 
-Ainda não instaladas no cluster; as pipelines existem mas precisam delas para executar:
+As pipelines leem os segredos do Vault via External Secrets
+(`ClusterSecretStore` `hashicorp-vault`, auth kubernetes). O `scripts/seed-vault.sh`
+os grava a partir do próprio cluster; nenhum valor passa pelo Git:
 
-- **HashiCorp Vault + External Secrets Operator**: `ClusterSecretStore` `hashicorp-vault`
-  com as chaves em `kv/cicd/{git,redhat-pull-secret,sonarqube/sonarqube-token,argocd}`.
-  Depois, `externalSecrets.enabled: true`.
-- **SonarQube** em `sonarqube.<clusterDomain>`.
-- **Nexus** em `nexus.<clusterDomain>`.
-- **Imagem yq** (`cicd-pipelines/raw/custom-images/yq`) no namespace `openshift`.
-- ServiceNow: fora do escopo (`serviceNow.enabled: false`).
+| Vault (kv-v2) | Secret no namespace das pipelines | Origem |
+|---|---|---|
+| `kv/cicd/git` | `git-credentials` (basic-auth, `tekton.dev/git-0`) | Secret `repo-github-cicd` do Argo CD |
+| `kv/cicd/redhat-pull-secret` | `redhat-pull-secret` (dockerconfigjson) | `openshift-config/pull-secret` |
+| `kv/cicd/sonarqube/sonarqube-token` | `sonarqube-token` | token `tekton` gerado na API do SonarQube |
+| `kv/cicd/argocd` | `argocd-env-secret` | admin do `openshift-gitops-cluster` |
+
+As senhas de admin do SonarQube (`sonarqube/sonarqube-admin`) e do Nexus
+(`nexus/nexus-admin`) e a do banco do Sonar são geradas pelo External Secrets
+(gerador `Password`), uma única vez. Login: usuário `admin`.
+
+### Vault em modo dev
+
+O Vault roda em **modo dev** (em memória, token root `root`): adequado só para
+demonstração. **Se o pod `vault-0` reiniciar, tudo o que está nele se perde.** Os
+Secrets já criados continuam nos namespaces, mas param de ser atualizados até você rodar:
+
+```bash
+./scripts/seed-vault.sh
+```
+
+O script reaplica a configuração do Vault, grava os segredos e força a sincronização
+dos ExternalSecrets.
+
+## Fora do escopo
+
+- **ServiceNow**: desligado (`serviceNow.enabled: false`).
+- **Disparo por webhook**: os TriggerBindings esperam payload do **GitLab**
+  (`body.project.web_url`, `body.repository.git_http_url`) e um repositório GitOps em
+  `<host>/gitops/<caminho-do-app>` com `overlays/<ambiente>`. Com GitHub é preciso
+  adaptar os bindings.
+- **Maven**: a task `maven-custom` usa `ubi8/openjdk-21` (Maven 3.8.5). Projetos com
+  `maven-enforcer` exigindo Maven ≥ 3.9 precisam de `-Denforcer.skip=true` nos goals
+  do `.tekton.yaml` ou de outra imagem.
