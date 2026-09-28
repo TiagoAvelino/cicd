@@ -1,0 +1,41 @@
+# Troca a senha padrão admin/admin pela senha gerada em sonarqube-admin.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sonarqube-configure
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: configure
+          image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+          env:
+            - name: SONAR_URL
+              value: http://sonarqube:9000
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sonarqube-admin
+                  key: password
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -eu
+              until curl -sf "$SONAR_URL/api/system/status" | grep -q '"status":"UP"'; do
+                echo "aguardando o SonarQube..."; sleep 10
+              done
+              if curl -s -u "admin:$ADMIN_PASSWORD" "$SONAR_URL/api/authentication/validate" | grep -q '"valid":true'; then
+                echo "Senha de admin já configurada."
+                exit 0
+              fi
+              curl -sf -u admin:admin -X POST "$SONAR_URL/api/users/change_password" \
+                --data-urlencode login=admin \
+                --data-urlencode previousPassword=admin \
+                --data-urlencode "password=$ADMIN_PASSWORD"
+              echo "Senha de admin alterada."

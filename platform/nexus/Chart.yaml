@@ -1,0 +1,5 @@
+apiVersion: v2
+name: nexus
+description: Sonatype Nexus Repository (mirror Maven maven-public)
+type: application
+version: 0.1.0

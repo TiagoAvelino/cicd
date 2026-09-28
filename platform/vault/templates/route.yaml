@@ -1,0 +1,14 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: vault
+spec:
+  host: vault.{{ .Values.clusterDomain }}
+  to:
+    kind: Service
+    name: {{ .Release.Name }}-ui
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

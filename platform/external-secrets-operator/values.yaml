@@ -1,0 +1,10 @@
+clusterDomain: apps.cluster.example.com
+channel: stable-v1
+argocdNamespace: openshift-gitops
+vault:
+  server: http://vault.vault.svc:8200
+  secretStoreName: hashicorp-vault
+  authMountPath: kubernetes
+  role: external-secrets
+  serviceAccount: eso-vault-auth
+  serviceAccountNamespace: vault

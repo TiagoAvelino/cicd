@@ -1,6 +1,9 @@
 # Valores padrão (fictícios). Os valores reais de cada cluster/namespace são
 # informados pelo app-of-apps do Argo CD (argocd/apps/values.yaml).
 
+# As pipelines usam HTTP nas Routes de SonarQube/Nexus: o certificado *.apps é
+# autoassinado e as ferramentas Java (Maven, sonar-scanner) o rejeitariam.
+
 # Wildcard de apps do cluster (ex.: apps.meu-cluster.example.com).
 # Usado para montar as URLs das Routes e das ferramentas periféricas.
 clusterDomain: apps.cluster.example.com
@@ -9,11 +12,11 @@ clusterDomain: apps.cluster.example.com
 gitHost: https://github.com
 
 sonarqube:
-  # Vazio = https://sonarqube.<clusterDomain>
+  # Vazio = http://sonarqube.<clusterDomain>
   hostUrl: ''
 
 maven:
-  # Vazio = https://nexus.<clusterDomain>/repository/maven-public/
+  # Vazio = http://nexus.<clusterDomain>/repository/maven-public/
   mirrorUrl: ''
   repoPvc:
     accessMode: ReadWriteMany

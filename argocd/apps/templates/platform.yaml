@@ -1,0 +1,48 @@
+{{- range $name, $app := .Values.platform }}
+{{- if $app.enabled }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.argocdNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $app.syncWave | default 0 | quote }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.targetRevision }}
+    path: {{ $app.path }}
+    helm:
+      releaseName: {{ $name }}
+      valuesObject:
+        {{- mergeOverwrite (dict "clusterDomain" $.Values.pipelinesDefaults.clusterDomain) ($app.values | default dict) | toYaml | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $app.namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    {{- if $app.createNamespace }}
+    managedNamespaceMetadata:
+      labels:
+        argocd.argoproj.io/managed-by: {{ $.Values.argocdNamespace }}
+    {{- end }}
+    syncOptions:
+      {{- if $app.createNamespace }}
+      - CreateNamespace=true
+      {{- end }}
+      # CRDs de operadores instalados por outras Applications podem ainda não existir.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 20
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
+{{- end }}

@@ -1,0 +1,3 @@
+clusterDomain: apps.cluster.example.com
+argocdNamespace: openshift-gitops
+yqVersion: v4.47.1

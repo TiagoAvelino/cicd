@@ -1,0 +1,56 @@
+# SA usada pelo ClusterSecretStore hashicorp-vault para autenticar (auth kubernetes).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.config.esoServiceAccount }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-configure-script
+data:
+  configure-vault.sh: |
+{{ .Files.Get "files/configure-vault.sh" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-configure
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: configure
+          image: {{ .Values.vault.server.image.repository | default "hashicorp/vault" }}:{{ .Values.vault.server.image.tag | default "1.20.0" }}
+          command: ['/bin/sh', '/scripts/configure-vault.sh']
+          env:
+            - name: VAULT_ADDR
+              value: http://{{ .Release.Name }}.{{ .Release.Namespace }}.svc:8200
+            - name: VAULT_TOKEN
+              value: {{ .Values.config.rootToken | quote }}
+            - name: KV_MOUNT
+              value: {{ .Values.config.kvMount }}
+            - name: POLICY
+              value: {{ .Values.config.policy }}
+            - name: POLICY_PATH
+              value: {{ .Values.config.policyPath | quote }}
+            - name: ESO_ROLE
+              value: {{ .Values.config.esoRole }}
+            - name: ESO_SA
+              value: {{ .Values.config.esoServiceAccount }}
+            - name: ESO_SA_NAMESPACE
+              value: {{ .Release.Namespace }}
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      volumes:
+        - name: scripts
+          configMap:
+            name: vault-configure-script

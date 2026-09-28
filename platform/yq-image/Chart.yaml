@@ -1,0 +1,5 @@
+apiVersion: v2
+name: yq-image
+description: Imagem yq (namespace openshift) usada pelas tasks process-tekton-yaml e update-gitops
+type: application
+version: 0.1.0

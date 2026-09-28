@@ -1,0 +1,28 @@
+clusterDomain: apps.cluster.example.com
+
+# Configuração aplicada por files/configure-vault.sh
+config:
+  rootToken: root
+  kvMount: kv
+  policy: cicd-read
+  policyPath: cicd/*
+  esoRole: external-secrets
+  esoServiceAccount: eso-vault-auth
+
+# Chart oficial hashicorp/vault (charts/vault-*.tgz).
+vault:
+  global:
+    openshift: true
+  injector:
+    enabled: false
+  ui:
+    enabled: true
+  server:
+    # Modo dev: em memória, já desbloqueado. Um restart apaga os dados:
+    # rode scripts/seed-vault.sh de novo. Não use em produção.
+    dev:
+      enabled: true
+      devRootToken: root
+    # A Route é criada em templates/route.yaml (host derivado de clusterDomain).
+    route:
+      enabled: false

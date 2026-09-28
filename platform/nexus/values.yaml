@@ -1,0 +1,8 @@
+clusterDomain: apps.cluster.example.com
+image: docker.io/sonatype/nexus3:3.96.3
+toolsImage: image-registry.openshift-image-registry.svc:5000/openshift/tools:latest
+storage: 20Gi
+jvmParams: -Xms1g -Xmx2g -XX:MaxDirectMemorySize=2g
+resources:
+  requests: {cpu: 500m, memory: 2Gi}
+  limits: {memory: 4Gi}

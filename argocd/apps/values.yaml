@@ -5,10 +5,42 @@ targetRevision: main
 # Namespace da instância do Argo CD (OpenShift GitOps).
 argocdNamespace: openshift-gitops
 
-# Operador do OpenShift Pipelines (pré-requisito para os CRDs do Tekton).
-openshiftPipelinesOperator:
-  enabled: true
-  channel: latest
+# Componentes de plataforma: uma Application por item (charts em platform/).
+# As ondas ordenam a criação; a convergência vem do retry de cada Application.
+platform:
+  openshift-pipelines-operator:
+    enabled: true
+    path: platform/openshift-pipelines-operator
+    namespace: openshift-operators
+    syncWave: -2
+    values:
+      channel: latest
+  external-secrets-operator:
+    enabled: true
+    path: platform/external-secrets-operator
+    namespace: external-secrets-operator
+    createNamespace: true
+    syncWave: -2
+  vault:
+    enabled: true
+    path: platform/vault
+    namespace: vault
+    createNamespace: true
+    syncWave: -1
+  sonarqube:
+    enabled: true
+    path: platform/sonarqube
+    namespace: sonarqube
+    createNamespace: true
+  nexus:
+    enabled: true
+    path: platform/nexus
+    namespace: nexus
+    createNamespace: true
+  yq-image:
+    enabled: true
+    path: platform/yq-image
+    namespace: openshift
 
 # Valores comuns a todos os namespaces, repassados ao chart cicd-pipelines/helm.
 pipelinesDefaults:
@@ -19,7 +51,7 @@ pipelinesDefaults:
       # O cluster só tem storage EBS (gp3-csi), que não suporta ReadWriteMany.
       accessMode: ReadWriteOnce
   externalSecrets:
-    enabled: false
+    enabled: true
   serviceNow:
     enabled: false
 

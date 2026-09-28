@@ -1,0 +1,5 @@
+apiVersion: v2
+name: external-secrets-operator
+description: Red Hat External Secrets Operator + ClusterSecretStore do HashiCorp Vault
+type: application
+version: 0.1.0

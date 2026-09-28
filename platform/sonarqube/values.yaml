@@ -1,0 +1,9 @@
+clusterDomain: apps.cluster.example.com
+image: docker.io/sonarqube:26.9.0.129388-community
+postgresqlImage: registry.redhat.io/rhel9/postgresql-16:latest
+storage:
+  data: 10Gi
+  postgresql: 10Gi
+resources:
+  requests: {cpu: 500m, memory: 3Gi}
+  limits: {memory: 6Gi}
