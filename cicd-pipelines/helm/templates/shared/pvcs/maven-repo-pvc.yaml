@@ -2,6 +2,10 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: maven-repo-pvc
+  annotations:
+    # A storage class do cluster usa WaitForFirstConsumer: o PVC fica Pending até
+    # o primeiro PipelineRun. Na última onda ele não bloqueia o sync do restante.
+    argocd.argoproj.io/sync-wave: '1'
 spec:
   accessModes:
     - {{ .Values.maven.repoPvc.accessMode }}
