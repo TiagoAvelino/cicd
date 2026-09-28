@@ -60,7 +60,7 @@ put "$PREFIX/argocd" "$(jq -n \
 if oc get secret github-webhook-secret -n "$PIPELINES_NS" >/dev/null 2>&1; then
   WEBHOOK_SECRET=$(secret_field "$PIPELINES_NS" github-webhook-secret secretToken)
 else
-  WEBHOOK_SECRET=$(openssl rand -hex 20)
+  WEBHOOK_SECRET=$(od -An -N20 -tx1 /dev/urandom | tr -d " \n")
 fi
 put "$PREFIX/github-webhook" "$(jq -n --arg s "$WEBHOOK_SECRET" '{secretToken: $s}')"
 
