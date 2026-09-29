@@ -119,6 +119,23 @@ recebem webhooks de **push do GitHub**:
 - **Monorepo**: `apps[].path` no `.tekton.yaml` indica a pasta do app, por exemplo `path: backend`.
   Ela vira o diretório do Maven, o contexto do buildah e as fontes do SonarQube. Nesse caso,
   o Containerfile padrão passa a ser `<path>/container/Containerfile`. Sem `path`, vale a raiz.
+- **Filtro por pasta**: `?path=<pasta-ou-arquivo>` na URL do webhook, que pode ser repetido.
+  O EventListener só dispara quando o push altera algo dentro de um desses caminhos.
+  Sem `path`, qualquer push nas branches dev/hml/prod dispara.
+
+### Monorepo com uma pipeline por pasta
+
+Cada app do repositório tem uma entrada em `apps[]` no `.tekton.yaml`, com o seu `path`, e
+um webhook próprio apontando para o EventListener **cobuild** da pipeline certa:
+
+| Pasta | Pipeline | Payload URL do webhook |
+|---|---|---|
+| `backend/` | maven-buildah | `https://cobuild-maven-buildah-openshift-cicd.<clusterDomain>/?app=quarkus-backend&path=backend` |
+| `front-end/` | generic-buildah | `https://cobuild-generic-buildah-openshift-cicd.<clusterDomain>/?app=front-end&path=front-end` |
+
+Um push que altera só `front-end/` roda apenas a generic-buildah, e um push que altera só
+`backend/` roda apenas a maven-buildah. Se o push altera as duas pastas, as duas rodam.
+Arquivos fora dessas pastas, como o `README.md` da raiz ou o `.tekton.yaml`, não disparam nada.
 
 Para configurar, em *Settings → Webhooks* do repositório da aplicação:
 
