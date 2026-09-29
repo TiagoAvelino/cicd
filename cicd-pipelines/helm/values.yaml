@@ -34,5 +34,3 @@ externalSecrets:
 serviceNow:
   enabled: false
   baseUrl: https://example.service-now.com
-  # Repositório (grupo/projeto) que dispara o fluxo DCV no generic-buildah.
-  dcvAppRepoPath: sistemas/app-exemplo
