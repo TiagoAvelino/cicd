@@ -34,15 +34,17 @@ spec:
             kind: ClusterInterceptor
             name: cel
           params:
-            # Optional ?path=<folder-or-file> in the webhook URL (repeatable): only fires
-            # when the push changes something under one of those paths (monorepo, e.g.
-            # ?app=quarkus-backend&path=backend). Without path, any push fires.
+            # Optional ?path=<folder-or-file> in the webhook URL: only fires when the push
+            # changes something under one of those paths (monorepo, e.g.
+            # ?app=quarkus-backend&path=backend). Several paths: ?path=a,b or ?path=a&path=b
+            # (parseURL returns the query values as strings, repeated ones joined with ",").
+            # Without path, any push fires.
             - name: filter
               value: >-
                 body.ref in ['refs/heads/dev', 'refs/heads/hml', 'refs/heads/prod'] && !body.deleted &&
                 (!('path' in requestURL.parseURL().query) ||
                 body.commits.exists(c, (c.added + c.modified + c.removed).exists(f,
-                requestURL.parseURL().query['path'].exists(p,
+                requestURL.parseURL().query['path'].split(',').exists(p,
                 f == p || f.startsWith(p.endsWith('/') ? p : p + '/')))))
             - name: overlays
               value:
@@ -77,4 +79,4 @@ spec:
                   expression: 'body.repository.html_url.substring(body.repository.html_url.indexOf("://") + 3, body.repository.html_url.indexOf("/", body.repository.html_url.indexOf("://") + 3))'
 
                 - key: cobuild_app_name
-                  expression: 'requestURL.parseURL().query["app"][0]'
+                  expression: 'requestURL.parseURL().query["app"]'

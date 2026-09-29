@@ -119,7 +119,8 @@ recebem webhooks de **push do GitHub**:
 - **Monorepo**: `apps[].path` no `.tekton.yaml` indica a pasta do app, por exemplo `path: backend`.
   Ela vira o diretório do Maven, o contexto do buildah e as fontes do SonarQube. Nesse caso,
   o Containerfile padrão passa a ser `<path>/container/Containerfile`. Sem `path`, vale a raiz.
-- **Filtro por pasta**: `?path=<pasta-ou-arquivo>` na URL do webhook, que pode ser repetido.
+- **Filtro por pasta**: `?path=<pasta-ou-arquivo>` na URL do webhook. Para vários caminhos, use
+  `?path=a,b` ou `?path=a&path=b`.
   O EventListener só dispara quando o push altera algo dentro de um desses caminhos.
   Sem `path`, qualquer push nas branches dev/hml/prod dispara.
 
