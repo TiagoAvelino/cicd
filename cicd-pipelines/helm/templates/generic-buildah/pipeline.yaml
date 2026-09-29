@@ -151,7 +151,7 @@ spec:
         - name: DOCKERFILE
           value: $(tasks.process-tekton-yaml.results.buildah_containerFileLocation)
         - name: CONTEXT
-          value: .
+          value: '$(tasks.process-tekton-yaml.results.app_path)'
         - name: FORMAT
           value: oci
         - name: BUILD_ARGS

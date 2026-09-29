@@ -116,6 +116,9 @@ recebem webhooks de **push do GitHub**:
   branch `kustomize` (`GITOPS_BRANCH`), que é a branch observada pelo Argo CD.
 - No cobuild, o app (item de `apps[]` no `.tekton.yaml`) vai na URL do webhook:
   `https://<route>/?app=<nome>`.
+- **Monorepo**: `apps[].path` no `.tekton.yaml` indica a pasta do app, por exemplo `path: backend`.
+  Ela vira o diretório do Maven, o contexto do buildah e as fontes do SonarQube. Nesse caso,
+  o Containerfile padrão passa a ser `<path>/container/Containerfile`. Sem `path`, vale a raiz.
 
 Para configurar, em *Settings → Webhooks* do repositório da aplicação:
 

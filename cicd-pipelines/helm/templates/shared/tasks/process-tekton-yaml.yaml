@@ -45,6 +45,8 @@ spec:
       type: string
     - name: argocd_app_name
       type: string
+    - name: app_path
+      type: string
   workspaces:
     - name: app-source-repo
     - name: process-tekton-yaml
@@ -100,11 +102,24 @@ spec:
         fullyQualifiedImageName=$(params.registryUrl)/${global_projectName}-$(params.environmentToDeploy)/${global_appName}:$(params.environmentToDeploy)-$(params.appSourceRepoCommitHash)
         echo -n "${fullyQualifiedImageName}" > "$(results.fullyQualifiedImageName.path)"
 
+        # App directory inside the repo (monorepo): Maven working directory, buildah
+        # context and SonarQube sources. Default: repository root.
+        app_path=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].path | select(.)' "$TEKTON_YAML_PATH")
+        app_path=${app_path%/}
+        if [ -z "$app_path" ]; then
+          app_path=.
+        fi
+        echo -n "$app_path" > "$(results.app_path.path)"
+
         buildah_containerFileLocation=$(yq eval '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).buildah.containerFileLocation | select(.)' "$TEKTON_YAML_PATH")
         if [ -n "$buildah_containerFileLocation" ]; then
           echo -n "$buildah_containerFileLocation" > "$(results.buildah_containerFileLocation.path)"
         else
-          echo -n "container/Containerfile" > "$(results.buildah_containerFileLocation.path)"
+          if [ "$app_path" = "." ]; then
+            echo -n "container/Containerfile" > "$(results.buildah_containerFileLocation.path)"
+          else
+            echo -n "${app_path}/container/Containerfile" > "$(results.buildah_containerFileLocation.path)"
+          fi
         fi
 
         buildah_buildArgs=$(yq eval -o=json '.apps['"$APP_ARRAY_INDEX"'].pipelineConfig.$(params.pipelineNameCamelCase).buildah.buildArgs.perEnvironment.hardCoded.$(params.environmentToDeploy) | select(.) | select(length > 0)' "$TEKTON_YAML_PATH")

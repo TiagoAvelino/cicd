@@ -155,6 +155,8 @@ spec:
           value: '$(tasks.process-tekton-yaml.results.maven_envFrom_configMapRef_name)'
         - name: MAVEN_ENV_VAR_SECRET
           value: '$(tasks.process-tekton-yaml.results.maven_envFrom_secretRef_name)'
+        - name: SUBDIRECTORY
+          value: '$(tasks.process-tekton-yaml.results.app_path)'
       workspaces:
         - name: source
           workspace: main-workspace
@@ -180,6 +182,10 @@ spec:
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: PROJECT_VERSION
           value: '$(params.APP_SOURCE_REPO_COMMIT_HASH)'
+        - name: SOURCE_TO_SCAN
+          value: '$(tasks.process-tekton-yaml.results.app_path)'
+        - name: SONAR_JAVA_BINARIES
+          value: '$(tasks.process-tekton-yaml.results.app_path)/target/classes'
       workspaces:
         - name: source
           workspace: main-workspace
@@ -207,7 +213,7 @@ spec:
         - name: DOCKERFILE
           value: $(tasks.process-tekton-yaml.results.buildah_containerFileLocation)
         - name: CONTEXT
-          value: .
+          value: '$(tasks.process-tekton-yaml.results.app_path)'
         - name: FORMAT
           value: oci
         - name: BUILD_ARGS
