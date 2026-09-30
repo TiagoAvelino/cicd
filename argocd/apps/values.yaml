@@ -21,6 +21,17 @@ platform:
     namespace: external-secrets-operator
     createNamespace: true
     syncWave: -2
+  quay-operator:
+    enabled: true
+    path: platform/quay-operator
+    namespace: openshift-operators
+    syncWave: -2
+  mcg-operator:
+    enabled: true
+    path: platform/mcg-operator
+    namespace: openshift-storage
+    createNamespace: true
+    syncWave: -2
   vault:
     enabled: true
     path: platform/vault

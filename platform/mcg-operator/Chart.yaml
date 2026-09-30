@@ -1,0 +1,5 @@
+apiVersion: v2
+name: mcg-operator
+description: Red Hat Multicloud Object Gateway (NooBaa) operator, S3 storage for Quay
+type: application
+version: 0.1.0
