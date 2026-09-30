@@ -32,6 +32,11 @@ spec:
     resources:
       requests:
         storage: {{ .Values.pvPool.size }}
+        cpu: {{ .Values.pvPool.cpu }}
+        memory: {{ .Values.pvPool.memory }}
+      limits:
+        cpu: {{ .Values.pvPool.cpu }}
+        memory: {{ .Values.pvPool.memory }}
 ---
 # Default bucket class used by the ObjectBucketClaims (e.g. the one Quay creates).
 apiVersion: noobaa.io/v1alpha1

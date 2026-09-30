@@ -3,3 +3,6 @@ storageClass: gp3-csi
 pvPool:
   numVolumes: 1
   size: 50Gi
+  # The operator default (400Mi) causes OOMKilled while receiving image layers from Quay.
+  cpu: 500m
+  memory: 2Gi
