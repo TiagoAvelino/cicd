@@ -3,9 +3,14 @@
 {{- .Values.sonarqube.hostUrl | default (printf "http://sonarqube.%s" .Values.clusterDomain) -}}
 {{- end -}}
 
-{{/* Mirror Maven: valor explícito ou Nexus em nexus.<clusterDomain> */}}
+{{/* Maven mirror: explicit value or Maven Central */}}
 {{- define "cicd.mavenMirrorUrl" -}}
-{{- .Values.maven.mirrorUrl | default (printf "http://nexus.%s/repository/maven-public/" .Values.clusterDomain) -}}
+{{- .Values.maven.mirrorUrl | default "https://repo.maven.apache.org/maven2/" -}}
+{{- end -}}
+
+{{/* Registry the pipelines push the images to: explicit value or Quay at quay.<clusterDomain> */}}
+{{- define "cicd.imageRegistry" -}}
+{{- .Values.imageRegistry.host | default (printf "quay.%s" .Values.clusterDomain) -}}
 {{- end -}}
 
 {{/* Host da Route de um EventListener: <nome>-<namespace>.<clusterDomain> */}}

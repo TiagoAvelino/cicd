@@ -8,6 +8,7 @@
 #   kv/cicd/argocd                      <- admin + openshift-gitops-cluster/admin.password
 #   kv/cicd/sonarqube/sonarqube-token   <- token "tekton" gerado na API do SonarQube
 #   kv/cicd/github-webhook              <- segredo dos webhooks do GitHub (reaproveita o existente)
+#   kv/cicd/quay                        <- usuário cicd do Quay (Secret quay/quay-cicd)
 #
 # Requer: oc logado como cluster-admin, curl, jq.
 set -euo pipefail
@@ -21,6 +22,7 @@ REPO_SECRET=${REPO_SECRET:-repo-github-cicd}
 SONAR_NS=${SONAR_NS:-sonarqube}
 SONAR_TOKEN_NAME=${SONAR_TOKEN_NAME:-tekton}
 PIPELINES_NS=${PIPELINES_NS:-openshift-cicd}
+QUAY_NS=${QUAY_NS:-quay}
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 
@@ -63,6 +65,10 @@ else
   WEBHOOK_SECRET=$(od -An -N20 -tx1 /dev/urandom | tr -d " \n")
 fi
 put "$PREFIX/github-webhook" "$(jq -n --arg s "$WEBHOOK_SECRET" '{secretToken: $s}')"
+
+put "$PREFIX/quay" "$(jq -n \
+  --arg p "$(secret_field "$QUAY_NS" quay-cicd password)" \
+  '{username: "cicd", password: $p}')"
 
 echo ">> Gerando token '$SONAR_TOKEN_NAME' no SonarQube"
 SONAR_URL="http://$(oc get route sonarqube -n "$SONAR_NS" -o jsonpath='{.spec.host}')"

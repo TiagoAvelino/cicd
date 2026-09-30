@@ -40,6 +40,13 @@ spec:
                 resources:
                   requests:
                     storage: 2Gi
+          # Push credentials for Quay, as config.json for the buildah task
+          - name: dockerconfig
+            secret:
+              secretName: {{ .Values.imageRegistry.pushSecret }}
+              items:
+                - key: .dockerconfigjson
+                  path: config.json
         params:
           - name: PROJECT_NAME
             value: $(tt.params.project_name)
@@ -51,7 +58,7 @@ spec:
             value: $(tt.params.environment_to_deploy)
 
           - name: REGISTRY_URL
-            value: 'image-registry.openshift-image-registry.svc:5000'
+            value: '{{ include "cicd.imageRegistry" . }}'
 
           - name: GIT_URL
             value: '$(tt.params.git_protocol)$(tt.params.git_hostname)'

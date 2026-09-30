@@ -53,11 +53,6 @@ platform:
     path: platform/sonarqube
     namespace: sonarqube
     createNamespace: true
-  nexus:
-    enabled: true
-    path: platform/nexus
-    namespace: nexus
-    createNamespace: true
   yq-image:
     enabled: true
     path: platform/yq-image

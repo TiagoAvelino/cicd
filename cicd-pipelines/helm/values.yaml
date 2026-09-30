@@ -1,7 +1,7 @@
 # Valores padrão (fictícios). Os valores reais de cada cluster/namespace são
 # informados pelo app-of-apps do Argo CD (argocd/apps/values.yaml).
 
-# As pipelines usam HTTP nas Routes de SonarQube/Nexus: o certificado *.apps é
+# As pipelines usam HTTP na Route do SonarQube: o certificado *.apps é
 # autoassinado e as ferramentas Java (Maven, sonar-scanner) o rejeitariam.
 
 # Wildcard de apps do cluster (ex.: apps.meu-cluster.example.com).
@@ -11,12 +11,19 @@ clusterDomain: apps.cluster.example.com
 # Host do Git usado pelas pipelines (anotação tekton.dev/git-0 do secret git-credentials).
 gitHost: https://github.com
 
+# Registry for the application images (Red Hat Quay, platform/quay).
+imageRegistry:
+  # Empty = quay.<clusterDomain>
+  host: ''
+  # dockerconfigjson Secret used for the push (buildah), created from Vault <keyPrefix>/quay
+  pushSecret: quay-push-secret
+
 sonarqube:
   # Vazio = http://sonarqube.<clusterDomain>
   hostUrl: ''
 
 maven:
-  # Vazio = http://nexus.<clusterDomain>/repository/maven-public/
+  # Empty = Maven Central (https://repo.maven.apache.org/maven2/)
   mirrorUrl: ''
   repoPvc:
     accessMode: ReadWriteMany

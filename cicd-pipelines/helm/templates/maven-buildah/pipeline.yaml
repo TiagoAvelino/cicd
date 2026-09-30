@@ -44,6 +44,8 @@ spec:
       default: ''
   workspaces:
     - name: main-workspace
+    - name: dockerconfig
+      optional: true
   tasks:
     - name: fetch-source-repo
       # when:
@@ -223,6 +225,8 @@ spec:
         - name: source
           workspace: main-workspace
           subPath: app-source-repo
+        - name: dockerconfig
+          workspace: dockerconfig
       runAfter:
         - maven-package
 

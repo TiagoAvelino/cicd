@@ -1,0 +1,65 @@
+# Creates the super user (quayadmin, via /api/v1/user/initialize, which only works on
+# an empty database) and the cicd user used by the pipelines. Idempotent: if cicd
+# already logs in to the registry, there is nothing to do.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: quay-configure
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: configure
+          image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+          env:
+            - name: QUAY_URL
+              value: http://registry-quay-app
+            - name: QUAY_HOST
+              value: quay.{{ .Values.clusterDomain }}
+            - name: ADMIN_USER
+              value: {{ .Values.admin.username }}
+            - name: CICD_USER
+              value: {{ .Values.cicd.username }}
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: quay-admin
+                  key: password
+            - name: CICD_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: quay-cicd
+                  key: password
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -eu
+              until curl -sf "$QUAY_URL/health/instance" >/dev/null; do
+                echo "waiting for Quay..."; sleep 10
+              done
+              if curl -sf -o /dev/null -u "$CICD_USER:$CICD_PASSWORD" "$QUAY_URL/v2/auth?service=$QUAY_HOST"; then
+                echo "User $CICD_USER already configured."
+                exit 0
+              fi
+              R=$(curl -s -X POST "$QUAY_URL/api/v1/user/initialize" -H 'Content-Type: application/json' \
+                -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASSWORD\",\"email\":\"$ADMIN_USER@example.com\",\"access_token\":true}")
+              case "$R" in
+                *access_token*) ;;
+                *) echo "initialize failed (database already has users?): $R"
+                   echo "Create the user $CICD_USER through the Quay UI with the password from Secret quay-cicd."
+                   exit 1 ;;
+              esac
+              TOKEN=${R#*\"access_token\": \"}; TOKEN=${TOKEN%%\"*}
+              curl -sf -o /dev/null -X POST "$QUAY_URL/api/v1/superuser/users/" \
+                -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+                -d "{\"username\":\"$CICD_USER\",\"email\":\"$CICD_USER@example.com\"}"
+              curl -sf -o /dev/null -X PUT "$QUAY_URL/api/v1/superuser/users/$CICD_USER" \
+                -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+                -d "{\"password\":\"$CICD_PASSWORD\"}"
+              echo "Users $ADMIN_USER and $CICD_USER created."

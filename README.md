@@ -1,7 +1,7 @@
 # CI/CD com Tekton + Argo CD
 
 Pipelines Tekton (`maven-buildah` e `generic-buildah`) e as ferramentas de que elas
-dependem (Vault + External Secrets, SonarQube, Nexus e imagem yq), publicadas via
+dependem (Vault + External Secrets, SonarQube, Red Hat Quay + MCG e imagem yq), publicadas via
 Argo CD (OpenShift GitOps) usando o padrão *app of apps*.
 
 ## Estrutura
@@ -16,10 +16,14 @@ platform/
   external-secrets-operator/     # Operador External Secrets + ClusterSecretStore hashicorp-vault
   vault/                         # HashiCorp Vault (modo dev) + Job de configuração
   sonarqube/                     # SonarQube Community + PostgreSQL
-  nexus/                         # Nexus Repository (mirror Maven)
+  quay-operator/                 # Operador Red Hat Quay
+  mcg-operator/                  # Operador Multicloud Object Gateway (NooBaa)
+  mcg/                           # NooBaa standalone + backing store pv-pool (EBS)
+  quay/                          # QuayRegistry (registry das imagens) + Job que cria quayadmin/cicd
   yq-image/                      # Imagem yq no namespace openshift
 cicd-pipelines/helm/             # Chart com pipelines, tasks, triggers, RBAC e ExternalSecrets
 scripts/seed-vault.sh            # Popula os segredos das pipelines no Vault
+scripts/configure-cluster.sh     # Ajustes do cluster todo: plugin, CA do *.apps, pull secret do Quay
 ```
 
 ## Bootstrap
@@ -30,15 +34,20 @@ Pré-requisitos: OpenShift GitOps instalado e o Secret de repositório do Argo C
 ```bash
 oc apply -f argocd/bootstrap/root-app.yaml   # 1. cria tudo via Argo CD
 ./scripts/seed-vault.sh                      # 2. popula o Vault (após as Applications ficarem Healthy)
-# 3. habilita o plugin do OpenShift Pipelines no console (uma vez por cluster)
-oc patch console.operator.openshift.io cluster --type json \
-  -p '[{"op":"add","path":"/spec/plugins/-","value":"pipelines-console-plugin"}]'
+./scripts/configure-cluster.sh               # 3. ajustes do cluster todo (uma vez por cluster)
 ```
 
-O operador instalado por Subscription cria o `ConsolePlugin`, mas não o habilita.
-Na instalação pelo console, é o OLM que pergunta se o plugin deve ser habilitado.
-A lista `spec.plugins` do Console é atômica, por isso o Argo CD não a gerencia:
-se gerenciasse, sobrescreveria os plugins adicionados por outros operadores.
+O `configure-cluster.sh` cuida do que o Argo CD não deve gerenciar, porque são recursos
+singleton do cluster ou conteúdo específico de cada cluster:
+
+- **Plugin do OpenShift Pipelines no console.** O operador instalado por Subscription cria
+  o `ConsolePlugin`, mas não o habilita. A lista `spec.plugins` do Console é atômica: se o
+  Argo CD a gerenciasse, sobrescreveria os plugins de outros operadores.
+- **Confiança na CA do `*.apps`** (autoassinada), via `proxy/cluster` `trustedCA`. Com isso,
+  o buildah das pipelines faz push no Quay por HTTPS e os nós puxam as imagens. O MCO
+  aplica a mudança reiniciando serviços, sem reboot dos nós.
+- **Usuário `cicd` do Quay no pull secret global.** Os repositórios do Quay são privados, e
+  os nós puxam as imagens sem pull secret por namespace. Essa mudança não interrompe os nós.
 
 A `cicd-root` cria uma Application por item de `platform` e uma
 `cicd-pipelines-<namespace>` por item de `pipelineNamespaces`. As ondas de sync
@@ -62,15 +71,15 @@ sem passo adicional (rode `scripts/seed-vault.sh` só se o Vault tiver reiniciad
 ## URLs do cluster
 
 Todas as URLs são derivadas de `clusterDomain` (wildcard `*.apps` do cluster).
-O certificado do `*.apps` é autoassinado e as ferramentas Java (Maven e
-sonar-scanner) o rejeitariam, por isso **as pipelines usam HTTP** nas Routes de
-SonarQube e Nexus (`insecureEdgeTerminationPolicy: Allow`). No navegador, use HTTPS.
+O certificado do `*.apps` é autoassinado. Por isso o sonar-scanner usa HTTP na Route
+do SonarQube (`insecureEdgeTerminationPolicy: Allow`). O push e o pull no Quay usam
+HTTPS, porque o `configure-cluster.sh` faz o cluster confiar nessa CA. No navegador, use HTTPS.
 
 | Recurso | URL |
 |---|---|
 | Routes dos EventListeners | `https://<eventlistener>-<namespace>.<clusterDomain>` |
 | SonarQube | `http(s)://sonarqube.<clusterDomain>` (ou `sonarqube.hostUrl`) |
-| Nexus (mirror Maven) | `http(s)://nexus.<clusterDomain>/repository/maven-public/` (ou `maven.mirrorUrl`) |
+| Red Hat Quay (imagens das aplicações) | `https://quay.<clusterDomain>` (ou `imageRegistry.host`) |
 | Vault (UI) | `https://vault.<clusterDomain>` |
 
 ## Segredos
@@ -86,10 +95,16 @@ os grava a partir do próprio cluster; nenhum valor passa pelo Git:
 | `kv/cicd/sonarqube/sonarqube-token` | `sonarqube-token` | token `tekton` gerado na API do SonarQube |
 | `kv/cicd/argocd` | `argocd-env-secret` | admin do `openshift-gitops-cluster` |
 | `kv/cicd/github-webhook` | `github-webhook-secret` | gerado no primeiro seed (mesmo valor do *Secret* dos webhooks no GitHub) |
+| `kv/cicd/quay` | `quay-push-secret` (dockerconfigjson, push do buildah) | Secret `quay/quay-cicd` |
 
-As senhas de admin do SonarQube (`sonarqube/sonarqube-admin`) e do Nexus
-(`nexus/nexus-admin`) e a do banco do Sonar são geradas pelo External Secrets
-(gerador `Password`), uma única vez. Login: usuário `admin`.
+As senhas de admin do SonarQube (`sonarqube/sonarqube-admin`, usuário `admin`), a do
+banco do Sonar e as do Quay (`quay/quay-admin` para o super usuário `quayadmin` e
+`quay/quay-cicd` para o usuário `cicd` das pipelines) são geradas pelo External Secrets
+(gerador `Password`), uma única vez. O Job `quay-configure` cria os dois usuários do Quay.
+
+Com o Nexus removido, o Maven baixa as dependências do Maven Central
+(`maven.mirrorUrl` para usar outro mirror). O PVC `maven-repo-pvc` guarda o cache `~/.m2`
+entre as execuções.
 
 ### Vault em modo dev
 
