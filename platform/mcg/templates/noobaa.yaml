@@ -1,0 +1,45 @@
+# Standalone NooBaa (no ODF StorageCluster). The default backing store is declared by
+# hand as a pv-pool on EBS: on AWS the operator would otherwise create an S3 bucket in
+# the cloud account. The data stays in the cluster.
+apiVersion: noobaa.io/v1alpha1
+kind: NooBaa
+metadata:
+  name: noobaa
+spec:
+  manualDefaultBackingStore: true
+  pvPoolDefaultStorageClass: {{ .Values.storageClass }}
+  cleanupPolicy: {}
+  security:
+    kms: {}
+  loadBalancerSourceSubnets: {}
+  autoscaler: {}
+  bucketLogging: {}
+  bucketNotifications:
+    enabled: false
+  endpoints:
+    minCount: 1
+    maxCount: 1
+---
+apiVersion: noobaa.io/v1alpha1
+kind: BackingStore
+metadata:
+  name: noobaa-pv-backing-store
+spec:
+  type: pv-pool
+  pvPool:
+    numVolumes: {{ .Values.pvPool.numVolumes }}
+    storageClass: {{ .Values.storageClass }}
+    resources:
+      requests:
+        storage: {{ .Values.pvPool.size }}
+---
+# Default bucket class used by the ObjectBucketClaims (e.g. the one Quay creates).
+apiVersion: noobaa.io/v1alpha1
+kind: BucketClass
+metadata:
+  name: noobaa-default-bucket-class
+spec:
+  placementPolicy:
+    tiers:
+      - backingStores:
+          - noobaa-pv-backing-store

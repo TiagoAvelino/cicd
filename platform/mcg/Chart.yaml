@@ -1,0 +1,5 @@
+apiVersion: v2
+name: mcg
+description: Multicloud Object Gateway (NooBaa) with a pv-pool backing store, S3 storage for Quay
+type: application
+version: 0.1.0

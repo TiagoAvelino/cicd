@@ -1,0 +1,37 @@
+# All components are listed explicitly (the operator fills in missing ones, which
+# would show up as a diff in Argo CD). Clair, mirror, HPA and monitoring are off
+# to save resources on the demo cluster.
+apiVersion: quay.redhat.com/v1
+kind: QuayRegistry
+metadata:
+  name: registry
+spec:
+  configBundleSecret: quay-config-bundle
+  components:
+    - kind: quay
+      managed: true
+      overrides:
+        replicas: {{ .Values.quay.replicas }}
+        resources:
+          {{- toYaml .Values.quay.resources | nindent 10 }}
+    - kind: postgres
+      managed: true
+    - kind: redis
+      managed: true
+    # Bucket created on the MCG (NooBaa) through an ObjectBucketClaim
+    - kind: objectstorage
+      managed: true
+    - kind: route
+      managed: true
+    - kind: tls
+      managed: true
+    - kind: clair
+      managed: false
+    - kind: clairpostgres
+      managed: false
+    - kind: mirror
+      managed: false
+    - kind: horizontalpodautoscaler
+      managed: false
+    - kind: monitoring
+      managed: false

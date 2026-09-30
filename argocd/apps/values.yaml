@@ -38,6 +38,16 @@ platform:
     namespace: vault
     createNamespace: true
     syncWave: -1
+  mcg:
+    enabled: true
+    path: platform/mcg
+    namespace: openshift-storage
+    syncWave: -1
+  quay:
+    enabled: true
+    path: platform/quay
+    namespace: quay
+    createNamespace: true
   sonarqube:
     enabled: true
     path: platform/sonarqube

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: quay
+description: Red Hat Quay (QuayRegistry) with S3 storage on the MCG, image registry for the pipelines
+type: application
+version: 0.1.0

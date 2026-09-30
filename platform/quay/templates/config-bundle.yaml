@@ -1,0 +1,22 @@
+# Quay configuration (no secrets: storage comes from the MCG via the managed
+# objectstorage component, and the passwords are only used by the configure Job).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quay-config-bundle
+type: Opaque
+stringData:
+  config.yaml: |
+    SERVER_HOSTNAME: quay.{{ .Values.clusterDomain }}
+    SUPER_USERS:
+      - {{ .Values.admin.username }}
+    # The first user (the super user) is created by the API (quay-configure Job).
+    FEATURE_USER_INITIALIZE: true
+    # No self-service sign-up: the Route is reachable from the internet.
+    FEATURE_USER_CREATION: false
+    # A push to apps-<env>/<app> creates the organization and the repository (private).
+    CREATE_NAMESPACE_ON_PUSH: true
+    CREATE_PRIVATE_REPO_ON_PUSH: true
+    # The nodes (host network) can't resolve the MCG S3 Service name: Quay serves
+    # the blobs itself instead of redirecting to the storage.
+    FEATURE_PROXY_STORAGE: true

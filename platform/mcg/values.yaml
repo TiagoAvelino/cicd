@@ -1,0 +1,5 @@
+# Volumes where NooBaa stores the (encrypted) chunks of the objects.
+storageClass: gp3-csi
+pvPool:
+  numVolumes: 1
+  size: 50Gi

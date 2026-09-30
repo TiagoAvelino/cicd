@@ -1,0 +1,17 @@
+# Wildcard of the cluster's apps (passed by the app of apps). Quay answers at quay.<clusterDomain>.
+clusterDomain: apps.cluster.example.com
+
+admin:
+  username: quayadmin
+# User the pipelines use for push (and the nodes for pull, via the global pull secret).
+cicd:
+  username: cicd
+
+quay:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      memory: 8Gi
