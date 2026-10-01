@@ -3,6 +3,10 @@ clusterDomain: apps.cluster.example.com
 
 admin:
   username: quayadmin
+# Other super users (created by hand; with FEATURE_SUPERUSERS_FULL_ACCESS they see
+# all organizations and repositories, including private ones).
+extraSuperUsers:
+  - gitops
 # User the pipelines use for push (and the nodes for pull, via the global pull secret).
 cicd:
   username: cicd

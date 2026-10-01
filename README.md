@@ -101,6 +101,9 @@ As senhas de admin do SonarQube (`sonarqube/sonarqube-admin`, usuário `admin`),
 banco do Sonar e as do Quay (`quay/quay-admin` para o super usuário `quayadmin` e
 `quay/quay-cicd` para o usuário `cicd` das pipelines) são geradas pelo External Secrets
 (gerador `Password`), uma única vez. O Job `quay-configure` cria os dois usuários do Quay.
+O super usuário `gitops` (em `extraSuperUsers`, com `FEATURE_SUPERUSERS_FULL_ACCESS`, ou seja,
+vê todas as organizações e repositórios) foi criado à mão pela API do Quay. A senha dele
+não fica no Git.
 
 Com o Nexus removido, o Maven baixa as dependências do Maven Central
 (`maven.mirrorUrl` para usar outro mirror). O PVC `maven-repo-pvc` guarda o cache `~/.m2`

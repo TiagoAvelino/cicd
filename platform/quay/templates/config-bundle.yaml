@@ -10,6 +10,11 @@ stringData:
     SERVER_HOSTNAME: quay.{{ .Values.clusterDomain }}
     SUPER_USERS:
       - {{ .Values.admin.username }}
+      {{- range .Values.extraSuperUsers }}
+      - {{ . }}
+      {{- end }}
+    # Super users can read (and manage) the content of every organization.
+    FEATURE_SUPERUSERS_FULL_ACCESS: true
     # The first user (the super user) is created by the API (quay-configure Job).
     FEATURE_USER_INITIALIZE: true
     # No self-service sign-up: the Route is reachable from the internet.
