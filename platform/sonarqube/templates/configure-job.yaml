@@ -43,16 +43,21 @@ spec:
 
               AUTH="admin:$ADMIN_PASSWORD"
               GATE={{ .Values.qualityGate.name | quote }}
-              if curl -sf -o /dev/null -u "$AUTH" -G "$SONAR_URL/api/qualitygates/show" --data-urlencode "name=$GATE"; then
-                echo "Quality gate $GATE já existe."
-              else
-                curl -sf -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/create" --data-urlencode "name=$GATE"
-                {{- range .Values.qualityGate.conditions }}
-                curl -sf -o /dev/null -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/create_condition" \
-                  --data-urlencode "gateName=$GATE" --data-urlencode metric={{ .metric }} \
-                  --data-urlencode op={{ .op }} --data-urlencode error={{ .error }}
-                {{- end }}
+              if ! curl -sf -o /dev/null -u "$AUTH" -G "$SONAR_URL/api/qualitygates/show" --data-urlencode "name=$GATE"; then
+                curl -sf -o /dev/null -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/create" --data-urlencode "name=$GATE"
                 echo "Quality gate $GATE criado."
               fi
+              # Reconciles the conditions: the API creates the gate with the Sonar way
+              # conditions, so they are all removed and only the ones in the values are created.
+              for id in $(curl -sf -u "$AUTH" -G "$SONAR_URL/api/qualitygates/show" --data-urlencode "name=$GATE" \
+                          | grep -o '{"id":"[^"]*","metric"' | cut -d'"' -f4); do
+                curl -sf -o /dev/null -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/delete_condition" --data-urlencode "id=$id"
+              done
+              {{- range .Values.qualityGate.conditions }}
+              curl -sf -o /dev/null -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/create_condition" \
+                --data-urlencode "gateName=$GATE" --data-urlencode metric={{ .metric }} \
+                --data-urlencode op={{ .op }} --data-urlencode error={{ .error }}
+              {{- end }}
+              echo "Condições do quality gate $GATE: {{ range .Values.qualityGate.conditions }}{{ .metric }} {{ .op }} {{ .error }}; {{ end }}"
               curl -sf -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/set_as_default" --data-urlencode "name=$GATE"
               echo "Quality gate padrão: $GATE"
