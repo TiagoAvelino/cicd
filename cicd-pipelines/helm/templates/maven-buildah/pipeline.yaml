@@ -173,7 +173,7 @@ spec:
       when:
         - input: '$(params.ENVIRONMENT_TO_DEPLOY)'
           operator: in
-          values: ['teste']
+          values: {{ toJson .Values.sonarqube.environments }}
       taskRef:
         kind: Task
         name: sonarqube-scanner
@@ -184,8 +184,9 @@ spec:
           value: '$(tasks.process-tekton-yaml.results.argocd_app_name)'
         - name: PROJECT_VERSION
           value: '$(params.APP_SOURCE_REPO_COMMIT_HASH)'
+        # Only the application code (Maven layout), without the tests
         - name: SOURCE_TO_SCAN
-          value: '$(tasks.process-tekton-yaml.results.app_path)'
+          value: '$(tasks.process-tekton-yaml.results.app_path)/src/main'
         - name: SONAR_JAVA_BINARIES
           value: '$(tasks.process-tekton-yaml.results.app_path)/target/classes'
       workspaces:
@@ -227,8 +228,11 @@ spec:
           subPath: app-source-repo
         - name: dockerconfig
           workspace: dockerconfig
+      # Waits for the quality gate: code rejected by SonarQube doesn't become an image in Quay.
+      # In environments without a scan (when false), the skip doesn't block the build.
       runAfter:
         - maven-package
+        - sonarqube-scan
 
     - name: update-gitops
       # when:

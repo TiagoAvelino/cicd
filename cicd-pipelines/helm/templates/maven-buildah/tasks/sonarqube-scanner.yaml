@@ -91,6 +91,10 @@ spec:
         replaceValues "$PROPERTIES_FILE" sonar.projectKey "${SONAR_PROJECT_KEY}"
         replaceValues "$PROPERTIES_FILE" sonar.projectVersion "${PROJECT_VERSION}"
         replaceValues "$PROPERTIES_FILE" sonar.java.binaries "${SONAR_JAVA_BINARIES}"
+        # Waits for the quality gate result: if it fails, sonar-scanner exits with an
+        # error and the pipeline stops before build-image.
+        replaceValues "$PROPERTIES_FILE" sonar.qualitygate.wait "true"
+        replaceValues "$PROPERTIES_FILE" sonar.qualitygate.timeout "300"
 
         echo "sonar-project.properties:"
         cat "$PROPERTIES_FILE"

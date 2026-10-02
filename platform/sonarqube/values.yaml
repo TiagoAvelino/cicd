@@ -7,3 +7,15 @@ storage:
 resources:
   requests: {cpu: 500m, memory: 3Gi}
   limits: {memory: 6Gi}
+
+# Quality gate created by the configure Job and set as the default.
+# Like "Sonar way" but without the coverage condition (the pipelines don't send a
+# coverage report) and with a condition on the whole code: any reliability issue
+# (bug) fails the gate, including on a project's first analysis.
+qualityGate:
+  name: cicd
+  conditions:
+    - {metric: new_violations, op: GT, error: "0"}
+    - {metric: new_duplicated_lines_density, op: GT, error: "3"}
+    - {metric: new_security_hotspots_reviewed, op: LT, error: "100"}
+    - {metric: software_quality_reliability_rating, op: GT, error: "1"}

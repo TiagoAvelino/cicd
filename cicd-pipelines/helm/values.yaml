@@ -21,6 +21,8 @@ imageRegistry:
 sonarqube:
   # Vazio = http://sonarqube.<clusterDomain>
   hostUrl: ''
+  # Environments where maven-buildah runs the scan and waits for the quality gate
+  environments: [dev, hml, prod]
 
 maven:
   # Empty = Maven Central (https://repo.maven.apache.org/maven2/)

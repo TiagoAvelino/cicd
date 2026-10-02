@@ -1,4 +1,5 @@
-# Troca a senha padrão admin/admin pela senha gerada em sonarqube-admin.
+# Replaces the default admin/admin password with the one in sonarqube-admin and creates
+# the quality gate .Values.qualityGate as the default. Idempotent.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -32,10 +33,26 @@ spec:
               done
               if curl -s -u "admin:$ADMIN_PASSWORD" "$SONAR_URL/api/authentication/validate" | grep -q '"valid":true'; then
                 echo "Senha de admin já configurada."
-                exit 0
+              else
+                curl -sf -u admin:admin -X POST "$SONAR_URL/api/users/change_password" \
+                  --data-urlencode login=admin \
+                  --data-urlencode previousPassword=admin \
+                  --data-urlencode "password=$ADMIN_PASSWORD"
+                echo "Senha de admin alterada."
               fi
-              curl -sf -u admin:admin -X POST "$SONAR_URL/api/users/change_password" \
-                --data-urlencode login=admin \
-                --data-urlencode previousPassword=admin \
-                --data-urlencode "password=$ADMIN_PASSWORD"
-              echo "Senha de admin alterada."
+
+              AUTH="admin:$ADMIN_PASSWORD"
+              GATE={{ .Values.qualityGate.name | quote }}
+              if curl -sf -o /dev/null -u "$AUTH" -G "$SONAR_URL/api/qualitygates/show" --data-urlencode "name=$GATE"; then
+                echo "Quality gate $GATE já existe."
+              else
+                curl -sf -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/create" --data-urlencode "name=$GATE"
+                {{- range .Values.qualityGate.conditions }}
+                curl -sf -o /dev/null -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/create_condition" \
+                  --data-urlencode "gateName=$GATE" --data-urlencode metric={{ .metric }} \
+                  --data-urlencode op={{ .op }} --data-urlencode error={{ .error }}
+                {{- end }}
+                echo "Quality gate $GATE criado."
+              fi
+              curl -sf -u "$AUTH" -X POST "$SONAR_URL/api/qualitygates/set_as_default" --data-urlencode "name=$GATE"
+              echo "Quality gate padrão: $GATE"
