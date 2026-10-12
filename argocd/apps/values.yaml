@@ -60,7 +60,7 @@ platform:
 
 # Valores comuns a todos os namespaces, repassados ao chart cicd-pipelines/helm.
 pipelinesDefaults:
-  clusterDomain: apps.tiago-cluster.sandbox375.opentlc.com
+  clusterDomain: apps.tiago-cluster.sandbox1427.opentlc.com
   gitHost: https://github.com
   maven:
     repoPvc:
