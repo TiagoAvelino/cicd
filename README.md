@@ -26,6 +26,8 @@ scripts/seed-vault.sh            # Popula os segredos das pipelines no Vault
 scripts/configure-cluster.sh     # Ajustes do cluster todo: plugin, CA do *.apps, pull secret do Quay
 ```
 
+Instalação completa em um cluster novo, com todos os passos e problemas encontrados: [docs/INSTALACAO.md](docs/INSTALACAO.md).
+
 ## Bootstrap
 
 Pré-requisitos: OpenShift GitOps instalado e o Secret de repositório do Argo CD
