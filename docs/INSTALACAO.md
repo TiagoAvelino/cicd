@@ -234,7 +234,7 @@ oc get route -n apps-dev
 | Pods dos apps em `ImagePullBackOff` | Imagens do cluster antigo / placeholders `<env>-initial` | Executar as pipelines (passo 11) |
 | `curl` ao EventListener retorna `000` | Certificado autoassinado | Usar `-k` |
 | `argocd-sync` falhou no backend `prod` (`another operation is already in progress`) | Sync automático do Argo CD rodando ao mesmo tempo | Nenhuma: a imagem já estava na branch `kustomize` e o Argo CD sincronizou sozinho |
-| Pipeline do front-end `prod` falhou (`App front-end doesn't exists in .tekton.yaml`) | O `.tekton.yaml` da branch `prod` do `apps` só tem o `quarkus-backend` (a branch está atrás de `hml`) | **Pendente**: promover `dev -> hml -> prod` (merge) e reexecutar. Enquanto isso, `apps-prod-front-end` fica em `ImagePullBackOff` |
+| Pipeline do front-end `prod` falhou (`App front-end doesn't exists in .tekton.yaml`) | O `.tekton.yaml` da branch `prod` do `apps` só tem o `quarkus-backend` (a branch está atrás de `hml`) | **Mantido de propósito** para demonstrar o erro no Argo CD: `apps-prod-front-end` fica `Degraded` (`ImagePullBackOff`). Para corrigir, promover `dev -> hml -> prod` (merge) e reexecutar |
 
 ## Estado final desta instalação
 
@@ -242,6 +242,6 @@ oc get route -n apps-dev
 |---|---|---|
 | `dev` | Healthy | Healthy |
 | `hml` | Healthy | Healthy |
-| `prod` | Healthy | Degraded (pendência acima) |
+| `prod` | Healthy | Degraded (erro mantido de propósito para a demonstração) |
 
 Plataforma (Pipelines, External Secrets, Vault, Quay, MCG, SonarQube, yq) e as pipelines: todas `Synced/Healthy`.
