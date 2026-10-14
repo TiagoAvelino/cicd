@@ -163,8 +163,12 @@ Se não retornar `200`, crie o usuário pela API autenticando como `quayadmin` (
 
 Confirme o login `cicd` com `200`. Melhoria pendente: tornar o Job idempotente nesse caso.
 
-O super usuário `gitops` (leitura de tudo) citado no README **não** foi recriado: a senha dele
-nunca esteve no Git. Crie com a mesma API se precisar.
+O super usuário `gitops` do Quay (leitura de tudo, citado no README) foi criado com
+`POST /api/v1/superuser/users/`, mas está com a senha aleatória gerada pelo Quay, que não foi guardada.
+O Quay não permite alterar nem apagar um super usuário pela API (`Cannot update a superuser`,
+`Cannot delete a superuser`). Para definir a senha: tire `gitops` de `extraSuperUsers`, defina a
+senha com `PUT /api/v1/superuser/users/gitops` e devolva-o à lista. Outra opção é gravar o hash
+bcrypt direto no banco do Quay.
 
 ### 9. Ajustes do cluster
 
@@ -205,6 +209,29 @@ pelo filtro `?path=`. Para a primeira build, foi enviado ao EventListener um eve
 assinado (HMAC SHA-256 com o secret do webhook) apontando para o HEAD real da branch. Em uso normal
 basta fazer push em `dev`, `hml` ou `prod` alterando `backend/` ou `front-end/`.
 
+### 12. Login HTPasswd no OpenShift (usuário `gitops`, cluster-admin)
+
+O cluster vem só com o `kubeadmin`, sem identity provider. Foi adicionado um provedor HTPasswd e
+o usuário `gitops` com `cluster-admin`:
+
+```bash
+htpasswd -c -B -b users.htpasswd gitops '<senha>'
+oc create secret generic htpass-secret -n openshift-config --from-file=htpasswd=users.htpasswd
+rm users.htpasswd
+oc patch oauth cluster --type merge -p '{"spec":{"identityProviders":[{"name":"htpasswd","mappingMethod":"claim","type":"HTPasswd","htpasswd":{"fileData":{"name":"htpass-secret"}}}]}}'
+oc adm policy add-cluster-role-to-user cluster-admin gitops
+```
+
+Atenção: o `patch` acima **substitui** a lista `identityProviders`. Nesta instalação ela estava
+vazia. Se o cluster já tiver outro provedor, inclua-o na lista.
+
+O operador `authentication` reinicia os pods do OAuth (cerca de 1 a 2 minutos; acompanhe com
+`oc get co authentication`). No console, a tela de login passa a mostrar a opção `htpasswd`
+ao lado de `kube:admin`.
+
+Para adicionar usuários ou trocar senhas, extraia o arquivo do Secret, rode `htpasswd -B -b` nele e
+reaplique com `oc set data secret/htpass-secret -n openshift-config --from-file=htpasswd=users.htpasswd`.
+
 ## Verificação
 
 ```bash
@@ -218,7 +245,7 @@ oc get route -n apps-dev
 
 | Serviço | URL |
 |---|---|
-| Console OpenShift | `https://console-openshift-console.<dominio>` |
+| Console OpenShift | `https://console-openshift-console.<dominio>` (`kubeadmin`, ou `gitops` pelo provedor `htpasswd`, cluster-admin) |
 | Argo CD | `https://openshift-gitops-server-openshift-gitops.<dominio>` (admin: Secret `openshift-gitops-cluster`, ns `openshift-gitops`) |
 | Quay | `https://quay.<dominio>` (Secrets `quay-admin` e `quay-cicd`, ns `quay`) |
 | SonarQube | `https://sonarqube.<dominio>` (Secret `sonarqube-admin`, ns `sonarqube`) |
@@ -233,6 +260,7 @@ oc get route -n apps-dev
 | `quay-configure` em `Error` | Falha parcial na primeira execução (usuário `cicd` não criado) | Passo 8 |
 | Pods dos apps em `ImagePullBackOff` | Imagens do cluster antigo / placeholders `<env>-initial` | Executar as pipelines (passo 11) |
 | `curl` ao EventListener retorna `000` | Certificado autoassinado | Usar `-k` |
+| Não foi possível definir a senha do super usuário `gitops` no Quay | A API do Quay bloqueia alterar ou apagar super usuários | Pendente, ver passo 8 |
 | `argocd-sync` falhou no backend `prod` (`another operation is already in progress`) | Sync automático do Argo CD rodando ao mesmo tempo | Nenhuma: a imagem já estava na branch `kustomize` e o Argo CD sincronizou sozinho |
 | Pipeline do front-end `prod` falhou (`App front-end doesn't exists in .tekton.yaml`) | O `.tekton.yaml` da branch `prod` do `apps` só tem o `quarkus-backend` (a branch está atrás de `hml`) | **Mantido de propósito** para demonstrar o erro no Argo CD: `apps-prod-front-end` fica `Degraded` (`ImagePullBackOff`). Para corrigir, promover `dev -> hml -> prod` (merge) e reexecutar |
 
