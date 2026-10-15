@@ -232,6 +232,29 @@ ao lado de `kube:admin`.
 Para adicionar usuários ou trocar senhas, extraia o arquivo do Secret, rode `htpasswd -B -b` nele e
 reaplique com `oc set data secret/htpass-secret -n openshift-config --from-file=htpasswd=users.htpasswd`.
 
+#### Admin no Argo CD
+
+O `cluster-admin` do OpenShift **não** vale no Argo CD. O login no Argo CD é feito pelo Dex com o
+OAuth do OpenShift, e o RBAC do Argo CD (`argocd-rbac-cm`, gerado a partir do CR `ArgoCD`) só olha
+os **grupos** do usuário:
+
+```
+g, system:cluster-admins, role:admin
+g, cluster-admins, role:admin
+policy.default: ""        # sem grupo = não vê nenhuma Application
+```
+
+Por isso o `gitops` foi colocado num grupo do OpenShift com esse nome:
+
+```bash
+oc adm groups new cluster-admins gitops
+```
+
+Os grupos entram no token no momento do login. Se o usuário já estava logado no Argo CD, ele
+precisa sair e entrar de novo. Para conferir a política:
+`argocd admin settings rbac can cluster-admins sync applications '*/*' --namespace openshift-gitops`,
+rodado no pod `openshift-gitops-server`.
+
 ## Verificação
 
 ```bash
@@ -261,6 +284,9 @@ oc get route -n apps-dev
 | Pods dos apps em `ImagePullBackOff` | Imagens do cluster antigo / placeholders `<env>-initial` | Executar as pipelines (passo 11) |
 | `curl` ao EventListener retorna `000` | Certificado autoassinado | Usar `-k` |
 | Não foi possível definir a senha do super usuário `gitops` no Quay | A API do Quay bloqueia alterar ou apagar super usuários | Pendente, ver passo 8 |
+| `gitops` loga no Argo CD mas não vê nenhuma Application | O RBAC do Argo CD só dá admin aos grupos `cluster-admins`/`system:cluster-admins` | Grupo `cluster-admins` com o `gitops` (passo 12) |
+| ExternalSecrets e `hashicorp-vault` `Degraded` dias depois | O `vault-0` reiniciou e, em modo dev, perdeu os dados | `scripts/seed-vault.sh`; se continuarem em erro, mudar a anotação `force-sync` dos ExternalSecrets |
+| Task `argocd-sync` falha com `another operation is already in progress`, mas o deploy acontece | Disputa: o push na `kustomize` aciona o webhook do Argo CD, o sync automático começa e o `argocd app sync` da pipeline chega com uma operação em andamento | Pendente. A task `argocd-task-sync-and-wait` é do OpenShift Pipelines e não pode ser editada |
 | `argocd-sync` falhou no backend `prod` (`another operation is already in progress`) | Sync automático do Argo CD rodando ao mesmo tempo | Nenhuma: a imagem já estava na branch `kustomize` e o Argo CD sincronizou sozinho |
 | Pipeline do front-end `prod` falhou (`App front-end doesn't exists in .tekton.yaml`) | O `.tekton.yaml` da branch `prod` do `apps` só tem o `quarkus-backend` (a branch está atrás de `hml`) | **Mantido de propósito** para demonstrar o erro no Argo CD: `apps-prod-front-end` fica `Degraded` (`ImagePullBackOff`). Para corrigir, promover `dev -> hml -> prod` (merge) e reexecutar |
 
