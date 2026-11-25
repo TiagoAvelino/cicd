@@ -55,4 +55,4 @@ manualApproval:
     - group:aprovadores-prd
   numberOfApprovalsRequired: 1
   # Tempo máximo de espera; ao estourar, a pipeline falha sem deploy.
-  timeout: 4h
+  timeout: 4h0m0s

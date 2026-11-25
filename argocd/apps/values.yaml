@@ -83,7 +83,7 @@ pipelinesDefaults:
     approvers:
       - group:aprovadores-prd
     numberOfApprovalsRequired: 1
-    timeout: 4h
+    timeout: 4h0m0s
 
 # Um item por namespace onde as pipelines devem existir. Para publicar em
 # outro namespace basta adicionar um item; "values" sobrescreve pipelinesDefaults.
