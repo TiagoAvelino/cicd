@@ -1,0 +1,35 @@
+{{- if .Values.manualApproval.enabled }}
+# Aprovadores precisam ver e alterar os ApprovalTasks do namespace. O webhook do
+# Manual Approval Gate ainda recusa quem não estiver na lista "approvers".
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: manual-approval-approver
+rules:
+  - apiGroups: [openshift-pipelines.org]
+    resources: [approvaltasks]
+    verbs: [get, list, watch, patch, update]
+---
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: manual-approval-approver
+subjects:
+  {{- include "cicd.approverSubjects" . | nindent 2 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: manual-approval-approver
+---
+# Leitura do namespace para enxergar o PipelineRun no console.
+kind: RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: manual-approval-view
+subjects:
+  {{- include "cicd.approverSubjects" . | nindent 2 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+{{- end }}

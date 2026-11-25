@@ -12,7 +12,7 @@ argocd/
   apps/                          # Chart do app of apps (gera as Applications filhas)
     values.yaml                  # <- componentes de plataforma, namespaces e cluster
 platform/
-  openshift-pipelines-operator/  # Operador OpenShift Pipelines
+  openshift-pipelines-operator/  # Operador OpenShift Pipelines + Manual Approval Gate
   external-secrets-operator/     # Operador External Secrets + ClusterSecretStore hashicorp-vault
   vault/                         # HashiCorp Vault (modo dev) + Job de configuração
   sonarqube/                     # SonarQube Community + PostgreSQL
@@ -169,6 +169,24 @@ Para configurar, em *Settings → Webhooks* do repositório da aplicação:
 
 O PAT em `kv/cicd/git` (o do Argo CD) precisa de permissão de escrita no repositório da
 aplicação, porque a pipeline faz push na branch `kustomize`.
+
+## Aprovação manual de deploy (produção)
+
+O Manual Approval Gate do OpenShift Pipelines pausa as pipelines `maven-buildah`
+e `generic-buildah` entre `build-image` e `update-gitops` quando
+`ENVIRONMENT_TO_DEPLOY` está em `manualApproval.environments` (padrão: `prod`,
+branch `prod`). Nos demais ambientes a task `manual-approval` é
+pulada e o fluxo segue normal.
+
+- **Quem aprova:** membros do Group `aprovadores-prd`, definido em
+  `argocd/apps/values.yaml` (`platform.openshift-pipelines-operator.values.approvalGroups`).
+  O grupo é gerido pelo Git: `oc adm groups add-users` é revertido pelo Argo CD.
+- **Como aprovar:** no console, em Pipelines > aba *Approvals* (ou no próprio
+  PipelineRun), botões *Approve*/*Reject*. Via CLI:
+  `opc approvaltask approve <nome> -n openshift-cicd -m "comentário"`.
+- **Rejeição ou timeout** (`manualApproval.timeout`, padrão 4h): a pipeline falha
+  e nada é publicado no repositório GitOps.
+- **Auditoria:** o status do `ApprovalTask` registra quem aprovou/rejeitou e quando.
 
 ## Fora do escopo
 

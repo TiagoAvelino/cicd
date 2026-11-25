@@ -1,1 +1,12 @@
 channel: latest
+argocdNamespace: openshift-gitops
+
+# Manual Approval Gate: gate de aprovação manual nas pipelines (ApprovalTask).
+manualApprovalGate:
+  enabled: false
+
+# Groups do OpenShift criados pelo chart (nome -> usuários).
+approvalGroups: {}
+#  aprovadores-prd:
+#    users:
+#      - usuario1

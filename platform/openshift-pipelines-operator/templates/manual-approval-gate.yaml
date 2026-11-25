@@ -1,0 +1,55 @@
+{{- if .Values.manualApprovalGate.enabled }}
+# Habilita o Manual Approval Gate (CRD ApprovalTask) do OpenShift Pipelines.
+# O CRD ManualApprovalGate surge só depois que o operador instala; o retry da
+# Application (SkipDryRunOnMissingResource) cobre essa janela.
+apiVersion: operator.tekton.dev/v1alpha1
+kind: ManualApprovalGate
+metadata:
+  name: manual-approval-gate
+  annotations:
+    argocd.argoproj.io/sync-wave: '1'
+spec:
+  targetNamespace: openshift-pipelines
+{{- range $name, $group := .Values.approvalGroups }}
+---
+# Grupo de aprovadores gerido pelo Git: quem pode autorizar deploy fica
+# versionado. Alterações manuais (oc adm groups add-users) são revertidas
+# pelo selfHeal do Argo CD; edite argocd/apps/values.yaml.
+apiVersion: user.openshift.io/v1
+kind: Group
+metadata:
+  name: {{ $name }}
+users: {{ $group.users | default list | toJson }}
+{{- end }}
+---
+# O controller do Argo CD não tem permissão de escrita nas APIs do operador
+# Tekton (ManualApprovalGate, escopo de cluster) nem nos Groups do OpenShift.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: argocd-manual-approval-gate-manager
+  annotations:
+    argocd.argoproj.io/sync-wave: '-3'
+rules:
+  - apiGroups: [operator.tekton.dev]
+    resources: [manualapprovalgates]
+    verbs: ['*']
+  - apiGroups: [user.openshift.io]
+    resources: [groups]
+    verbs: ['*']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: argocd-manual-approval-gate-manager
+  annotations:
+    argocd.argoproj.io/sync-wave: '-3'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: argocd-manual-approval-gate-manager
+subjects:
+  - kind: ServiceAccount
+    name: openshift-gitops-argocd-application-controller
+    namespace: {{ .Values.argocdNamespace }}
+{{- end }}

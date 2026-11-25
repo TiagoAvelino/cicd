@@ -17,3 +17,40 @@
 {{- define "cicd.routeHost" -}}
 {{- printf "%s-%s.%s" .name .root.Release.Namespace .root.Values.clusterDomain -}}
 {{- end -}}
+
+{{/* Subjects RBAC a partir de manualApproval.approvers ("group:<nome>" ou usuário) */}}
+{{- define "cicd.approverSubjects" -}}
+{{- range .Values.manualApproval.approvers }}
+{{- if hasPrefix "group:" . }}
+- kind: Group
+  apiGroup: rbac.authorization.k8s.io
+  name: {{ trimPrefix "group:" . }}
+{{- else }}
+- kind: User
+  apiGroup: rbac.authorization.k8s.io
+  name: {{ . }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/* Task de aprovação manual (Manual Approval Gate) antes de alterar o GitOps */}}
+{{- define "cicd.manualApprovalTask" -}}
+- name: manual-approval
+  when:
+    - input: '$(params.ENVIRONMENT_TO_DEPLOY)'
+      operator: in
+      values: {{ .Values.manualApproval.environments | toJson }}
+  taskRef:
+    apiVersion: openshift-pipelines.org/v1alpha1
+    kind: ApprovalTask
+  params:
+    - name: approvers
+      value: {{ .Values.manualApproval.approvers | toJson }}
+    - name: numberOfApprovalsRequired
+      value: {{ .Values.manualApproval.numberOfApprovalsRequired | quote }}
+    - name: description
+      value: 'Deploy de $(params.APP_NAME) ($(params.APP_SOURCE_REPO_COMMIT_HASH)) em $(params.ENVIRONMENT_TO_DEPLOY)'
+  timeout: {{ .Values.manualApproval.timeout }}
+  runAfter:
+    - build-image
+{{- end -}}

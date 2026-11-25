@@ -168,6 +168,10 @@ spec:
       runAfter:
         - process-tekton-yaml
 
+{{- if .Values.manualApproval.enabled }}
+{{ include "cicd.manualApprovalTask" . | indent 4 }}
+{{- end }}
+
     - name: update-gitops
       # when:
       #   - input: "false"
@@ -191,6 +195,9 @@ spec:
           subPath: app-gitops-repo
       runAfter:
         - build-image
+        {{- if .Values.manualApproval.enabled }}
+        - manual-approval
+        {{- end }}
 
     - name: push-gitops-repo
       # when:

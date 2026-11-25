@@ -43,3 +43,16 @@ externalSecrets:
 serviceNow:
   enabled: false
   baseUrl: https://example.service-now.com
+
+# Aprovação manual (Manual Approval Gate do OpenShift Pipelines). Exige o
+# ManualApprovalGate habilitado no chart platform/openshift-pipelines-operator.
+manualApproval:
+  enabled: false
+  # Ambientes (ENVIRONMENT_TO_DEPLOY) que exigem aprovação antes do update-gitops.
+  environments: [prod]
+  # Usuários ou grupos ("group:<nome>") autorizados a aprovar.
+  approvers:
+    - group:aprovadores-prd
+  numberOfApprovalsRequired: 1
+  # Tempo máximo de espera; ao estourar, a pipeline falha sem deploy.
+  timeout: 4h
